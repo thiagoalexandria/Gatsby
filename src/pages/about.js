@@ -11,20 +11,13 @@ const AboutPage = () => (
       <p>
         Olá! Espero que você esteja bem! Meu nome é{" "}
         <strong>Thiago Alexandria</strong>, nascido em 1997 e natural de João
-        Pessoa, Paraíba. Sou <strong>Especialista DevOps</strong> na{" "}
-        <a
-          href="https://www.livelo.com.br/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Livelo
-        </a>{" "}
-        e Bacharel em Ciência da Computação pelo Centro Universitário de João
-        Pessoa. Desde cedo, a tecnologia despertou minha curiosidade e paixão, o
-        que me levou a trilhar um caminho na área de{" "}
-        <strong>Infraestrutura e Redes</strong>. Foi nessa jornada que me
-        aprofundei na <strong>Administração de Sistemas</strong>, combinando
-        teoria e prática para enfrentar desafios técnicos complexos.
+        Pessoa, Paraíba. Sou <strong>Especialista DevOps</strong> e Bacharel em
+        Ciência da Computação pelo Centro Universitário de João Pessoa. Desde
+        cedo, a tecnologia despertou minha curiosidade e paixão, o que me levou
+        a trilhar um caminho na área de <strong>Infraestrutura e Redes</strong>.
+        Foi nessa jornada que me aprofundei na{" "}
+        <strong>Administração de Sistemas</strong>, combinando teoria e prática
+        para enfrentar desafios técnicos complexos.
       </p>
       <p>
         Minha carreira começou como <strong>Analista de Suporte</strong> e{" "}
@@ -35,7 +28,7 @@ const AboutPage = () => (
         sempre com o objetivo de entregar soluções robustas e escaláveis.
       </p>
       <p>
-        Atualmente, tenho orgulho de ter contribuído para a{" "}
+        Tenho orgulho de ter contribuído para a{" "}
         <strong>migração e transformação digital da Livelo</strong>, ajudando a
         mover sua infraestrutura de um datacenter tradicional para a{" "}
         <strong>AWS</strong>. Além disso, implementei automações no processo de
