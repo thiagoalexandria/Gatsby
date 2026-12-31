@@ -1,6 +1,6 @@
 ---
 image: /assets/img/bash.png
-title: Habilitar MFA para acesso ssh
+title: Habilitar MFA para acesso SSH
 description: Adicionar uma camada extra de segurança com autenticação de 2 fatores.
 date: 2020-12-28
 category: linux

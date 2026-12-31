@@ -1,6 +1,6 @@
 ---
 image: /assets/img/HashiCorp-Terraform-logo.png
-title: Launch template personalizado para EKS com terraform
+title: Launch template personalizado para EKS com Terraform
 description: Uma das problemáticas de criar um cluster EKS sem muita
   personalização é que ele acaba gerenciando bastante recurso limitando a sua
   utilização.

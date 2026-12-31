@@ -1,6 +1,6 @@
 ---
 image: /assets/img/AWS.png
-title: Expandindo sua VPC para outras regioes atraves do AWS Local Zones
+title: Expandindo sua VPC para outras regiões através do AWS Local Zones
 description: "Você está pronto para levar sua infraestrutura AWS para o próximo
   nível? Descubra o poder das AWS Local Zones e desbloqueie novas possibilidades
   para expandir sua arquitetura de VPC por várias regiões de maneira contínua. "

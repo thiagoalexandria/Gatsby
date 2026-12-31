@@ -1,6 +1,6 @@
 ---
 image: /assets/img/AWS.png
-title: Setup WAF classic para bloqueio do LOG4j
+title: Setup WAF classic para bloqueio do Log4j
 description: No final de Novembro de 2021, pesquisadores relataram a descoberta
   de uma falha no Apache Log4j, ferramenta presente em uma infinidade de
   sistemas, que permite execução remota de código e tem nível de gravidade CVSS
