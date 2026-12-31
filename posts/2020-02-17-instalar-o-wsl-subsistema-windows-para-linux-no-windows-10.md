@@ -30,7 +30,7 @@ Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-L
 
 Após habilitar a feature em questão, basta seguir com a instalação através da Windows Store, selecione a distribuição que deseja instalar e após instalado selecionar a opção "Iniciar"
 
-![Ubuntu](/assets/img/ubuntu18lts.PNG)
+![Ubuntu](/assets/img/ubuntu18lts.png)
 
 Assim que iniciado, será solicitado que crie o seu usuário Unix e que aplique uma senha para o mesmo. A Microsoft recentemente liberou uma atualização para quem faz parte do Windows Insider, contendo a atualização para o WSL, a sua versão WSL2. Para fazer o upgrade de versão da sua instancia, verifique se o seu sistema encontra-se com a versão do SO acima do build 18917. Estando de acordo, basta seguir os passos abaixo:
 
