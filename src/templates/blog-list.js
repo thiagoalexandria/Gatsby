@@ -14,9 +14,9 @@ const Intro = () => (
     <div className="intro__text">
       <h1>AWS, Kubernetes e Terraform explicados em português</h1>
       <p>
-        Sou o Thiago, especialista DevOps em João Pessoa. Escrevo aqui desde
-        2020 sobre o que aprendo operando infraestrutura, com comandos e
-        exemplos para você testar.
+        Sou o Thiago, Staff Infrastructure Engineer na Livelo e AWS Community
+        Builder. Escrevo aqui desde 2020 sobre o que aprendo operando
+        infraestrutura, com comandos e exemplos para você testar.
       </p>
       <div className="intro__links">
         <a href="#artigos" className="button">
