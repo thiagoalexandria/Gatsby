@@ -27,7 +27,8 @@ const AboutPage = () => (
       <p>
         Sou Thiago Alexandria, de João Pessoa, Paraíba. Trabalho como{" "}
         <strong>Staff Infrastructure Engineer na Livelo</strong>, sou{" "}
-        <strong>AWS Community Builder</strong> e lidero um AWS User Group.
+        <strong>AWS Community Builder</strong> e lidero o{" "}
+        <strong>AWS User Group João Pessoa</strong>.
       </p>
       <p>
         No dia a dia cuido de plataforma AWS em escala: Kubernetes com EKS,
@@ -39,7 +40,8 @@ const AboutPage = () => (
       <h2>Trajetória</h2>
       <p>
         Comecei no suporte e na administração de servidores Linux,
-        principalmente CentOS. Passei por <strong>CI&amp;T</strong> e{" "}
+        principalmente CentOS. Passei por empresas como{" "}
+        <strong>HostDime</strong>, <strong>CI&amp;T</strong> e{" "}
         <strong>Dock</strong> e estou na <strong>Livelo</strong> desde junho de
         2022:
       </p>
@@ -93,6 +95,10 @@ const AboutPage = () => (
       </p>
 
       <h2>Comunidade e mentoria</h2>
+      <p>
+        Lidero o AWS User Group João Pessoa e já apoiei, por meio da Pactera, a
+        tradução de páginas da documentação da AWS.
+      </p>
       <p>
         Escrevo neste blog desde 2020 para compartilhar em português o que
         aprendo. Desde 2024 também faço mentoria, inclusive pela plataforma
