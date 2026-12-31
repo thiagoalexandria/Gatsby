@@ -141,6 +141,5 @@ module.exports = {
         crossOrigin: "anonymous",
       },
     },
-    "gatsby-plugin-offline",
   ],
 }
