@@ -1,0 +1,276 @@
+.post-header {
+  padding: 48px 0 40px;
+  border-bottom: 1px solid var(--line);
+}
+.post-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  color: var(--muted);
+  font-size: 16px;
+}
+.post-header h1 {
+  max-width: 900px;
+  margin-top: 16px;
+  font-size: 50px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.post-header > p {
+  max-width: 760px;
+  margin-top: 20px;
+  font-size: 19px;
+  line-height: 1.55;
+}
+.post {
+  padding: 40px 0 56px;
+}
+.post__content {
+  min-width: 0;
+  max-width: 760px;
+}
+.post--with-toc {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 760px);
+  gap: 72px;
+  align-items: start;
+}
+
+/* Índice */
+.toc {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toc a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 0;
+}
+.toc a[aria-current] {
+  color: var(--link);
+  font-weight: 600;
+}
+.toc p,
+.toc summary {
+  color: var(--title);
+  font-weight: 600;
+}
+.toc--side {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+.toc--inline {
+  display: none;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+.toc--inline summary {
+  padding: 14px 0;
+  cursor: pointer;
+}
+.toc--inline ul {
+  padding-bottom: 12px;
+}
+
+/* Texto vindo do Markdown */
+.prose {
+  font-size: 18px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose blockquote,
+.prose .gatsby-highlight,
+.prose .table-scroll,
+.prose iframe {
+  margin: 0 0 22px;
+}
+.prose ul,
+.prose ol {
+  padding-left: 24px;
+}
+.prose li {
+  margin-bottom: 8px;
+}
+.prose li > ul,
+.prose li > ol {
+  margin: 8px 0 0;
+}
+.post .prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5 {
+  margin: 44px 0 14px;
+  color: var(--title);
+  font-family: var(--font-title);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.post .prose h1,
+.prose h2 {
+  font-size: 30px;
+}
+.prose h3 {
+  margin-top: 34px;
+  font-size: 24px;
+}
+.prose h4,
+.prose h5 {
+  margin-top: 28px;
+  font-size: 20px;
+}
+.prose strong {
+  color: var(--title);
+  font-weight: 600;
+}
+.prose p a,
+.prose li a,
+.prose td a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.prose img {
+  display: block;
+  border-radius: 6px;
+}
+.prose iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+.prose blockquote {
+  padding: 18px 24px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+.prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+.prose hr {
+  margin: 40px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.prose th,
+.prose td {
+  min-width: 120px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  background: var(--panel);
+  color: var(--title);
+  font-weight: 600;
+}
+
+/* Fim do post */
+.post__content > .panel {
+  margin-top: 48px;
+}
+.post-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 40px;
+  margin-top: 48px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.post-nav a {
+  color: var(--title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.post-nav span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+.comments {
+  min-height: 200px;
+  margin-top: 56px;
+}
+.comments h2 {
+  margin-bottom: 24px;
+  font-size: 26px;
+}
+
+@media (max-width: 1000px) {
+  .post--with-toc {
+    display: block;
+  }
+  .toc--side {
+    display: none;
+  }
+  .toc--inline {
+    display: block;
+    max-width: 760px;
+    margin-bottom: 32px;
+  }
+}
+@media (max-width: 720px) {
+  .post-header {
+    padding: 20px 0 28px;
+  }
+  .post-header__meta {
+    gap: 4px 16px;
+    font-size: 15px;
+  }
+  .post-header h1 {
+    font-size: 34px;
+  }
+  .post-header > p {
+    font-size: 17px;
+  }
+  .post {
+    padding: 28px 0 40px;
+  }
+  .prose {
+    font-size: 17px;
+  }
+  .post .prose h1,
+  .prose h2 {
+    font-size: 25px;
+  }
+  .prose h3 {
+    font-size: 21px;
+  }
+  .prose h4,
+  .prose h5 {
+    font-size: 18px;
+  }
+  .post-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

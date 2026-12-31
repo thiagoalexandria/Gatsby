@@ -13,3 +13,8 @@
 
 [[plugins]]
 package = "netlify-plugin-gatsby-cache"
+
+[[redirects]]
+  from = "/page-2/*"
+  to = "/"
+  status = 301

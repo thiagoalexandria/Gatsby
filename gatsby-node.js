@@ -1,10 +1,13 @@
 const path = require("path")
-const { createFilePath } = require(`gatsby-source-filesystem`)
+const { createFilePath } = require("gatsby-source-filesystem")
+
+const { categories } = require("./src/data/categories")
+const { series } = require("./src/data/series")
+
+const POSTS_PER_PAGE = 8
 
 exports.createSchemaCustomization = ({ actions }) => {
-  const { createTypes } = actions
-
-  createTypes(`
+  actions.createTypes(`
     type MarkdownRemarkFrontmatter {
       image: String
       title: String
@@ -20,54 +23,31 @@ exports.createSchemaCustomization = ({ actions }) => {
   `)
 }
 
-// To add the slug field to each post
+// O slug é o nome do arquivo sem a data: 2026-03-20-meu-post.md => /meu-post/
 exports.onCreateNode = ({ node, getNode, actions }) => {
-  const { createNodeField } = actions
-  // Ensures we are processing only markdown files
-  if (node.internal.type === "MarkdownRemark") {
-    // Use `createFilePath` to turn markdown files in our `data/faqs` directory into `/faqs/slug`
-    const slug = createFilePath({
-      node,
-      getNode,
-      basePath: "pages",
-    })
+  if (node.internal.type !== "MarkdownRemark") return
 
-    // Creates new query'able field with name of 'slug'
-    createNodeField({
-      node,
-      name: "slug",
-      value: `/${slug.slice(12)}`,
-    })
-  }
+  const filePath = createFilePath({ node, getNode, basePath: "pages" })
+  actions.createNodeField({
+    node,
+    name: "slug",
+    value: `/${filePath.slice(12)}`,
+  })
 }
 
 exports.createPages = async ({ graphql, actions, reporter }) => {
   const { createPage } = actions
-  
+
   const result = await graphql(`
     {
-      allMarkdownRemark(sort: {frontmatter: {date: DESC}}) {
-        edges {
-          node {
-            fields {
-              slug
-            }
+      allMarkdownRemark(sort: { frontmatter: { date: DESC } }) {
+        nodes {
+          fields {
+            slug
           }
-          next {
-            frontmatter {
-              title
-            }
-            fields {
-              slug
-            }
-          }
-          previous {
-            fields {
-              slug
-            }
-            frontmatter {
-              title
-            }
+          frontmatter {
+            title
+            category
           }
         }
       }
@@ -75,123 +55,76 @@ exports.createPages = async ({ graphql, actions, reporter }) => {
   `)
 
   if (result.errors) {
-    reporter.panicOnBuild(`Error while running GraphQL query.`)
+    reporter.panicOnBuild("Erro ao consultar os posts.", result.errors)
     return
   }
 
-  const posts = result.data.allMarkdownRemark.edges
+  const posts = result.data.allMarkdownRemark.nodes
+  const slugs = new Set(posts.map((post) => post.fields.slug))
 
-  // Create blog post pages
-  posts.forEach(({ node, next, previous }) => {
+  series.forEach(({ title, posts: parts }) =>
+    parts
+      .filter((slug) => !slugs.has(slug))
+      .forEach((slug) =>
+        reporter.panicOnBuild(`Série "${title}": o post ${slug} não existe.`)
+      )
+  )
+
+  posts.forEach((post, index) => {
     createPage({
-      path: node.fields.slug,
-      component: path.resolve(`./src/templates/blog-post.js`),
+      path: post.fields.slug,
+      component: path.resolve("./src/templates/blog-post.js"),
       context: {
-        slug: node.fields.slug,
-        previousPost: next,
-        nextPost: previous,
+        slug: post.fields.slug,
+        seriesSlugs:
+          series.find(({ posts: parts }) => parts.includes(post.fields.slug))
+            ?.posts || [],
+        previousPost: posts[index + 1] || null,
+        nextPost: posts[index - 1] || null,
       },
     })
   })
 
-  // Create paginated blog list pages
-  const postsPerPage = 8
-  const numPages = Math.ceil(posts.length / postsPerPage)
-
-  Array.from({ length: numPages }).forEach((_, index) => {
-    createPage({
-      path: index === 0 ? `/` : `/page/${index + 1}`,
-      component: path.resolve(`./src/templates/blog-list.js`),
-      context: {
-        limit: postsPerPage,
-        skip: index * postsPerPage,
-        numPages,
-        currentPage: index + 1,
-      },
+  const createList = ({ total, basePath, component, context }) => {
+    const numPages = Math.ceil(total / POSTS_PER_PAGE)
+    Array.from({ length: numPages }).forEach((_, index) => {
+      createPage({
+        path: index === 0 ? basePath : `${basePath}page/${index + 1}/`,
+        component: path.resolve(component),
+        context: {
+          ...context,
+          basePath,
+          limit: POSTS_PER_PAGE,
+          skip: index * POSTS_PER_PAGE,
+          numPages,
+          currentPage: index + 1,
+        },
+      })
     })
+  }
+
+  createList({
+    total: posts.length,
+    basePath: "/",
+    component: "./src/templates/blog-list.js",
+    context: { seriesSlugs: series[0].posts },
   })
-}
 
-// Webpack optimization
-exports.onCreateWebpackConfig = ({ stage, actions, getConfig, plugins }) => {
-  if (stage === 'build-javascript' || stage === 'develop') {
-    actions.setWebpackConfig({
-      optimization: {
-        minimize: stage === 'build-javascript',
-        minimizer: stage === 'build-javascript' ? [
-          plugins.minifyJs({
-            terserOptions: {
-              compress: {
-                drop_console: true,
-              },
-              output: {
-                comments: false,
-              },
-            },
-          }),
-          plugins.minifyCss(),
-        ] : [],
-        splitChunks: {
-          chunks: 'all',
-          maxInitialRequests: 25,
-          minSize: 20000,
-          cacheGroups: {
-            default: false,
-            vendors: false,
-            // Vendor chunk
-            vendor: {
-              name: 'vendor',
-              chunks: 'all',
-              test: /node_modules/,
-              priority: 20
-            },
-            // Common chunk
-            common: {
-              name: 'common',
-              minChunks: 2,
-              chunks: 'all',
-              priority: 10,
-              reuseExistingChunk: true,
-              enforce: true
-            },
-            // React chunk
-            react: {
-              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
-              name: 'react',
-              chunks: 'all',
-              priority: 30,
-            },
-            // Styled components chunk
-            styles: {
-              test: /[\\/]node_modules[\\/](styled-components|@emotion)[\\/]/,
-              name: 'styles',
-              chunks: 'all',
-              priority: 25,
-            },
-          }
-        }
-      },
-      cache: {
-        type: 'filesystem',
-        buildDependencies: {
-          config: [__filename],
-        },
-        compression: 'gzip',
-      },
-      // Reduce bundle size
-      resolve: {
-        alias: {
-          'react': 'react',
-          'react-dom': 'react-dom',
-        },
-      },
+  posts
+    .filter((post) => !categories[post.frontmatter.category])
+    .forEach((post) =>
+      reporter.warn(
+        `${post.fields.slug}: categoria "${post.frontmatter.category}" não está em src/data/categories.js`
+      )
+    )
+
+  Object.keys(categories).forEach((category) =>
+    createList({
+      total: posts.filter((post) => post.frontmatter.category === category)
+        .length,
+      basePath: `/categoria/${category}/`,
+      component: "./src/templates/category-list.js",
+      context: { category },
     })
-  }
-  
-  // Production optimizations
-  if (stage === 'build-javascript') {
-    actions.setWebpackConfig({
-      devtool: false, // Disable source maps in production for faster builds
-    })
-  }
+  )
 }
