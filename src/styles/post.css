@@ -218,12 +218,15 @@
   font-weight: 400;
 }
 .comments {
-  min-height: 200px;
   margin-top: 56px;
 }
 .comments h2 {
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   font-size: 26px;
+}
+.comments .button-outline {
+  margin-top: 20px;
+  background: transparent;
 }
 
 @media (max-width: 1000px) {
