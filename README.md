@@ -1,25 +1,35 @@
-<!-- AUTO-GENERATED-CONTENT:START (STARTER) -->
-<p align="center">
-  <a href="https://www.gatsbyjs.org">
-    <img alt="Gatsby" src="https://www.gatsbyjs.org/monogram.svg" width="60" />
-  </a>
-</p>
-<h1 align="center">
-  Gatsby's default starter
-</h1>
-<p align="center">
-  <a href="https://github.com/gatsbyjs/gatsby/blob/master/LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="Gatsby is released under the MIT license." />
-  </a>
-  <a href="https://www.npmjs.org/package/gatsby">
-    <img src="https://img.shields.io/npm/v/gatsby.svg" alt="Current npm package version." />
-  </a>
-</p>
+# thiagoalexandria.com.br
 
-Kick off your project with this default boilerplate. This starter ships with the main Gatsby configuration files you might need to get up and running blazing fast with the blazing fast app generator for React.
+Blog pessoal sobre AWS, Kubernetes, Terraform, Linux e DevOps. Feito com Gatsby 5, posts em Markdown e deploy no Netlify.
 
-## 💫 Deploy
+## Rodar local
 
-[![Netlify Status](https://api.netlify.com/api/v1/badges/562d6f1c-0f2b-446d-af4d-fc1cb276a501/deploy-status)](https://app.netlify.com/sites/thiagoalexandria/deploys)
+Precisa do Node 22.
 
-<!-- AUTO-GENERATED-CONTENT:END -->
+```bash
+npm install
+cp .env.example .env   # preencha para a busca funcionar
+npm run develop        # http://localhost:8000
+```
+
+Para testar a versão final: `npm run build && npm run serve` (http://localhost:9000).
+
+## Variáveis de ambiente
+
+| Variável | Para que serve |
+| --- | --- |
+| `GATSBY_ALGOLIA_APP_ID` | Aplicação do Algolia (pública) |
+| `GATSBY_ALGOLIA_INDEX_NAME` | Índice da busca (pública) |
+| `GATSBY_ALGOLIA_SEARCH_KEY` | Chave só de leitura (pública) |
+| `ALGOLIA_ADMIN_KEY` | Grava no índice. Fica só no Netlify, contexto Production |
+
+O índice é atualizado apenas no deploy de produção (`CONTEXT=production`). Build local e deploy preview nunca gravam nele.
+
+## Onde mexer
+
+- `posts/`: artigos. O nome do arquivo define a URL (`2026-03-20-meu-post.md` vira `/meu-post/`), então não renomeie um post publicado.
+- `src/data/categories.js`: categorias, nomes e cores. Ao criar uma, inclua também em `static/admin/config.yml`.
+- `src/data/series.js`: séries e ordem de leitura. A primeira aparece na home.
+- `src/data/social.js`: links do rodapé e da página Sobre mim.
+- `src/styles/`: cores dos temas em `global.css`, texto dos posts em `post.css`, código em `prism.css`.
+- `/admin`: editor Decap CMS.
