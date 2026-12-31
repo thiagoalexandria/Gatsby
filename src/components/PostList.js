@@ -7,13 +7,14 @@ import PostItem from "./PostItem"
 
 const PostList = ({
   heading: Heading = "h2",
+  title = "Artigos",
   posts,
   category,
   pageContext,
 }) => (
   <section id="artigos" className="section">
     <div className="section__header">
-      <Heading>Artigos</Heading>
+      <Heading>{title}</Heading>
       <CategoryFilter current={category} />
     </div>
     {posts.map(({ fields, frontmatter, timeToRead }) => (

@@ -10,6 +10,7 @@ const CategoryList = ({ data, pageContext }) => (
   <Layout>
     <PostList
       heading="h1"
+      title={categories[pageContext.category].label}
       posts={data.allMarkdownRemark.nodes}
       category={pageContext.category}
       pageContext={pageContext}

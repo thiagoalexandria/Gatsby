@@ -13,14 +13,15 @@ import { sortSeries } from "../utils/sort-series"
 
 const MIN_TOC_ITEMS = 3
 
-// Os posts antigos não seguem um nível fixo de título, então o índice usa o
-// nível mais alto que aparece vezes suficientes.
+// Os posts antigos misturam níveis de título. O índice começa pelo nível mais
+// alto e só desce para o seguinte se ainda houver poucos itens, sem pular
+// nenhum título acima dele.
 const getTocItems = (headings) => {
   const valid = headings.filter(({ id, value }) => id && value)
   const depth = [1, 2, 3, 4].find(
-    (level) => valid.filter((h) => h.depth === level).length >= MIN_TOC_ITEMS
+    (level) => valid.filter((h) => h.depth <= level).length >= MIN_TOC_ITEMS
   )
-  return valid.filter((h) => h.depth === depth)
+  return depth ? valid.filter((h) => h.depth <= depth) : []
 }
 
 const BlogPost = ({ data, pageContext }) => {
