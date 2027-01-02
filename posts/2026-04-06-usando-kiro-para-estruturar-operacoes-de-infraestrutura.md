@@ -3,7 +3,7 @@ image: /assets/img/AWS.png
 title: Usando Kiro para Estruturar Operações de Infraestrutura
 description: Guia prático sobre como utilizar o Kiro para estruturar operações
   de infraestrutura com MCP Servers, Steering, Agents e Hooks.
-date: 2026-04-06
+date: 2027-01-18
 category: devops
 background: "#05A6F0"
 tags:
