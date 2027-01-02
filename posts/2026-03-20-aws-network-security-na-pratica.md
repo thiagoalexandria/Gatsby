@@ -10,7 +10,7 @@ description: Em ambientes na AWS, a exposição indevida de serviços acontece m
   Neste artigo, exploramos como estruturar uma arquitetura de rede realmente
   segura na prática, combinando camadas de proteção, visibilidade e controle
   para reduzir riscos antes que eles se tornem incidentes.
-date: 2026-03-20
+date: 2027-01-04
 category: aws
 background: "#FF9900"
 tags:
