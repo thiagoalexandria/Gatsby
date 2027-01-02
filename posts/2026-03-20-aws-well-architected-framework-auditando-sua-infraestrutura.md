@@ -7,7 +7,7 @@ description: O Well-Architected Framework é um dos principais guias de boas
   falhas e evoluir sua arquitetura com base nos pilares de excelência
   operacional, segurança, confiabilidade, eficiência de performance, otimização
   de custos e sustentabilidade.
-date: 2026-03-20
+date: 2027-01-25
 category: aws
 background: "#FF9900"
 tags:
@@ -37,7 +37,7 @@ categories:
   - PERFORMANCEEMNUVEM
   - SUSTENTABILIDADECLOUD
 ---
-Auditar sua infraestrutura na AWS vai muito além de verificar custos ou configurações isoladas trata-se de avaliar a arquitetura de forma estratégica e contínua. O Well-Architected Framework fornece um conjunto estruturado de perguntas, boas práticas e recomendações que ajudam equipes técnicas a identificar vulnerabilidades, reduzir riscos e melhorar a maturidade do ambiente em nuvem. 
+Auditar sua infraestrutura na AWS vai muito além de verificar custos ou configurações isoladas: trata-se de avaliar a arquitetura de forma estratégica e contínua. O Well-Architected Framework fornece um conjunto estruturado de perguntas, boas práticas e recomendações que ajudam equipes técnicas a identificar vulnerabilidades, reduzir riscos e melhorar a maturidade do ambiente em nuvem.
 
 Neste artigo, você vai aprender:
 
@@ -80,7 +80,7 @@ O AWS Well-Architected Framework é um conjunto de melhores práticas desenvolvi
 4. **Eficiência de Performance**
    * Usar recursos computacionais eficientemente
    * Manter eficiência conforme demanda muda
-   * Democratizar tecnologias avançadas
+   * Usar serviços gerenciados para tecnologias avançadas
    * Experimentar com frequência
 
 5. **Otimização de Custos**
@@ -107,31 +107,31 @@ A AWS oferece uma ferramenta gratuita que implementa o framework de forma práti
 * **Contextual**: Ajuda e recursos para cada pergunta
 * **Rastreável**: Histórico de revisões e melhorias
 * **Compartilhável**: Relatórios exportáveis
-* **Integrada**: Conecta com Trusted Advisor e outros serviços
+* **Integrada**: Traz verificações do Trusted Advisor, se o seu plano de suporte incluir
 
 ### O que a ferramenta NÃO é
 
-❌ Não é uma auditoria automática da sua conta
-❌ Não é um scanner de vulnerabilidades
-❌ Não é uma regra obrigatória de compliance
-❌ Não substitui testes e validações práticas
-❌ Não é uma certificação
+* ❌ Não é uma auditoria automática da sua conta
+* ❌ Não é um scanner de vulnerabilidades
+* ❌ Não é uma regra obrigatória de compliance
+* ❌ Não substitui testes e validações práticas
+* ❌ Não é uma certificação
 
 ### O que a ferramenta É
 
-✅ Um questionário guiado de boas práticas
-✅ Uma forma de documentar decisões arquiteturais
-✅ Um relatório de riscos e oportunidades de melhoria
-✅ Uma ferramenta de comunicação com stakeholders
-✅ Um guia para evolução contínua da arquitetura
+* ✅ Um questionário guiado de boas práticas
+* ✅ Uma forma de documentar decisões arquiteturais
+* ✅ Um relatório de riscos e oportunidades de melhoria
+* ✅ Uma ferramenta de comunicação com stakeholders
+* ✅ Um guia para evolução contínua da arquitetura
 
 ## Hands-on: Criando sua primeira revisão
 
 ### Pré-requisitos
 
-* Conta AWS (qualquer tier, incluindo free tier)
+* Conta AWS com permissão para usar o Well-Architected Tool
 * Conhecimento da arquitetura que será revisada
-* Tempo estimado: 1-3 horas para revisão completa
+* Algumas horas com as pessoas certas, divididas em mais de uma sessão se preciso
 
 ### 1. Acessando a ferramenta
 
@@ -152,29 +152,45 @@ Um "workload" é o conjunto de recursos e código que entrega valor de negócio.
 
 * **Nome do workload**: Ex: "E-commerce Production"
 * **Descrição**: Breve descrição do propósito
-* **Ambiente**: Production, Pre-production, ou Development
+* **Ambiente**: Production ou Pre-production
 * **Regiões AWS**: Onde o workload está deployado
 * **Contas AWS**: IDs das contas envolvidas
+* **Review owner**: Pessoa ou time responsável pela revisão
 * **Lenses**: Escolha os lenses relevantes (veremos mais adiante)
 
 **Exemplo de configuração**:
 
 ```
 Nome: E-commerce Production
-Descrição: Plataforma de e-commerce com 100k usuários/dia
+Descrição: Plataforma de e-commerce
 Ambiente: Production
 Regiões: us-east-1, us-west-2
 Contas: 123456789012, 987654321098
 Review Owner: arquitetura@company.com
 Lenses: 
   - AWS Well-Architected Framework
-  - Serverless Lens (se aplicável)
+  - Serverless Applications Lens (se aplicável)
   - SaaS Lens (se aplicável)
 ```
 
+Quem prefere linha de comando cria o mesmo workload assim:
+
+```bash
+aws wellarchitected create-workload \
+  --workload-name "E-commerce Production" \
+  --description "Plataforma de e-commerce" \
+  --environment PRODUCTION \
+  --aws-regions us-east-1 us-west-2 \
+  --account-ids 123456789012 987654321098 \
+  --review-owner "arquitetura@company.com" \
+  --lenses wellarchitected serverless
+```
+
+Guarde o `WorkloadId` da resposta. Ele é usado nos próximos comandos.
+
 ### 3. Respondendo as perguntas
 
-Cada pilar tem entre 10-15 perguntas. Para cada pergunta:
+O número de perguntas varia de um pilar para outro. Para cada uma:
 
 1. **Leia a pergunta com atenção**
 2. **Clique em "Info" para ver contexto e melhores práticas**
@@ -182,53 +198,54 @@ Cada pilar tem entre 10-15 perguntas. Para cada pergunta:
 4. **Adicione notas** explicando suas escolhas
 5. **Marque se não se aplica** (quando relevante)
 
-**Exemplo de pergunta real**:
+**Exemplo**, com a pergunta e as opções traduzidas do pilar de segurança e uma resposta fictícia:
 
 ```
 Pilar: Segurança
-Pergunta: SEC 1. Como você gerencia credenciais e autenticação?
+SEC 2. Como você gerencia a autenticação de pessoas e máquinas?
 
-Opções:
-☑ Definir requisitos de identidade e acesso
-☑ Proteger credenciais e segredos
-☑ Usar autenticação forte
-☐ Confiar em um provedor de identidade centralizado
-☑ Auditar e rotacionar credenciais periodicamente
-☐ Usar grupos para atribuir permissões
+☑ Usar mecanismos fortes de login
+☑ Usar credenciais temporárias
+☑ Armazenar e usar segredos com segurança
+☑ Contar com um provedor de identidade centralizado
+☐ Auditar e rotacionar credenciais periodicamente
+☐ Usar grupos e atributos de usuários
 
-Notas: "Usamos AWS IAM Identity Center para SSO. 
-Credenciais em AWS Secrets Manager com rotação automática. 
-MFA obrigatório para produção. Ainda não migramos 
-completamente para grupos, em progresso."
+Notas: "Usamos IAM Identity Center com MFA obrigatório.
+Segredos no Secrets Manager. Ainda há access keys antigas
+em duas integrações, sem rotação definida."
 ```
 
+A nota vale mais do que as marcações. Ela explica o que falta e serve de ponto de partida para o plano de ação.
 
 ### 4. Salvando progresso
 
 Você não precisa completar tudo de uma vez:
 
-* **Save and exit**: Salva e sai
-* **Save milestone**: Cria um snapshot para comparação futura
-* **Continue later**: Retome de onde parou
+* **Save and exit**: Salva as respostas para você retomar depois
+* **Save milestone**: Registra o estado atual para comparação futura
 
 **Dica**: Faça uma pergunta por vez, com calma. É melhor uma revisão bem feita do que uma rápida e superficial.
 
 ### 5. Gerando o relatório
 
-Após responder todas as perguntas:
+Após responder às perguntas, abra a revisão do lens no workload e gere o relatório em PDF.
 
-1. Clique em "Continue to review"
-2. Revise o resumo de cada pilar
-3. Clique em "Generate report"
-4. Escolha o formato: PDF ou Excel
+**O que você encontra nele**:
 
-**O relatório inclui**:
+* Quantidade de riscos altos e médios por pilar
+* Respostas, notas e melhores práticas não atendidas
+* Plano de melhoria, com links para a documentação
 
-* Resumo executivo com score por pilar
-* Lista de riscos identificados (High, Medium, None)
-* Recomendações específicas para cada risco
-* Links para documentação e recursos
-* Histórico de melhorias (se houver milestones anteriores)
+Pela linha de comando, o PDF vem codificado em Base64:
+
+```bash
+aws wellarchitected get-lens-review-report \
+  --workload-id "$WORKLOAD_ID" \
+  --lens-alias wellarchitected \
+  --query 'LensReviewReport.Base64String' \
+  --output text | base64 --decode > relatorio.pdf
+```
 
 ## Interpretando os resultados
 
@@ -239,14 +256,19 @@ A ferramenta classifica cada questão em:
 * **HRI (High Risk Issues)**: Riscos altos - prioridade máxima
 * **MRI (Medium Risk Issues)**: Riscos médios - importante endereçar
 * **No risks identified**: Boas práticas implementadas
+* **Unanswered** e **Not applicable**: Sem resposta ou fora do contexto do workload
+
+A ferramenta não calcula uma nota ou um percentual. O resultado é a contagem de riscos em cada pilar.
 
 **Importante**: Um HRI não significa que seu sistema vai cair amanhã. Significa que há uma área onde você está significativamente distante das melhores práticas recomendadas.
 
 ### Exemplo de interpretação
 
+Os números deste exemplo são fictícios:
+
 ```
 Pilar: Confiabilidade
-Score: 45% (3 HRI, 5 MRI, 4 OK)
+Riscos: 3 altos, 5 médios
 
 HRI #1: "Como você faz backup dos seus dados?"
 Resposta: Nenhuma opção selecionada
@@ -281,10 +303,10 @@ Sprint 1 (2 semanas):
 🔴 Habilitar MFA para usuários admin (HRI, Alto impacto, Baixo esforço)
 
 Sprint 2-3 (4 semanas):
-🟠 Implementar multi-AZ para RDS (HRI, Alto impacto, Médio esforço)
+🟠 Implementar Multi-AZ para RDS (HRI, Alto impacto, Médio esforço)
 🟠 Configurar CloudWatch Alarms (HRI, Médio impacto, Baixo esforço)
 
-Q2 2026:
+Próximo trimestre:
 🟡 Implementar testes de DR (MRI, Alto impacto, Alto esforço)
 🟡 Migrar para Auto Scaling Groups (MRI, Médio impacto, Médio esforço)
 
@@ -297,7 +319,9 @@ Backlog:
 
 O Well-Architected não é um exercício único. É um processo contínuo.
 
-### Frequência recomendada
+### Frequência sugerida
+
+Não existe um intervalo obrigatório. Esta é uma referência para adaptar:
 
 **A cada 3 meses** (Trimestral):
 * Workloads críticos de produção
@@ -321,36 +345,22 @@ Milestones permitem comparar evolução ao longo do tempo:
 ```bash
 # Via AWS CLI
 aws wellarchitected create-milestone \
-  --workload-id "abc123" \
-  --milestone-name "Q1-2026-Review"
+  --workload-id "$WORKLOAD_ID" \
+  --milestone-name "2027-Q1"
 ```
 
-**Exemplo de evolução**:
+**Exemplo de evolução**, com números fictícios:
 
-```
-Q4 2025 (Baseline):
-- Excelência Operacional: 40%
-- Segurança: 35%
-- Confiabilidade: 30%
-- Performance: 50%
-- Custos: 45%
-- Sustentabilidade: 25%
+| Pilar | Riscos altos no início | Riscos altos após 3 meses |
+|-------|------------------------|---------------------------|
+| Excelência Operacional | 4 | 2 |
+| Segurança | 5 | 1 |
+| Confiabilidade | 3 | 1 |
+| Eficiência de Performance | 1 | 1 |
+| Otimização de Custos | 2 | 2 |
+| Sustentabilidade | 1 | 1 |
 
-Q1 2026 (Após melhorias):
-- Excelência Operacional: 55% (+15%)
-- Segurança: 60% (+25%) ✅
-- Confiabilidade: 50% (+20%) ✅
-- Performance: 55% (+5%)
-- Custos: 50% (+5%)
-- Sustentabilidade: 30% (+5%)
-
-Melhorias implementadas:
-✅ AWS Backup configurado
-✅ MFA obrigatório
-✅ Multi-AZ para RDS
-✅ CloudWatch Alarms
-✅ Runbooks documentados
-```
+O valor da tabela está na conversa que ela provoca. Aqui, o time priorizou segurança e confiabilidade, e custos ficou para o ciclo seguinte.
 
 
 ## Lenses especializados
@@ -359,46 +369,22 @@ Além do framework padrão, a AWS oferece "lenses" especializados para casos de 
 
 ### Lenses disponíveis
 
-1. **Serverless Lens**
-   * Foco em Lambda, API Gateway, DynamoDB
-   * Perguntas sobre cold starts, limites, observabilidade
-   * Ideal para arquiteturas serverless
+Todo workload começa com o framework. A partir daí, você acrescenta os lenses do catálogo oficial que fizerem sentido:
 
-2. **SaaS Lens**
-   * Multi-tenancy e isolamento
-   * Onboarding de clientes
-   * Metering e billing
-   * Ideal para produtos SaaS
+| Lens | Quando usar |
+|------|-------------|
+| Serverless Applications | Arquiteturas com Lambda, API Gateway e serviços gerenciados por evento |
+| SaaS | Produtos multi-tenant |
+| Container Build | Construção e segurança de imagens de containers |
+| DevOps | Práticas de entrega, qualidade e operação |
+| Generative AI | Aplicações com modelos de linguagem |
+| Machine Learning | Treino, deploy e operação de modelos |
+| Data Analytics | Plataformas de dados |
+| Migration | Projetos de migração para a AWS |
+| Financial Services Industry | Cargas do setor financeiro |
+| Healthcare Industry | Cargas do setor de saúde |
 
-3. **Machine Learning Lens**
-   * Preparação de dados
-   * Treinamento de modelos
-   * Deployment e inferência
-   * MLOps e governança
-
-4. **IoT Lens**
-   * Conectividade de dispositivos
-   * Ingestão de dados em escala
-   * Processamento de telemetria
-   * Segurança de dispositivos
-
-5. **Financial Services Industry Lens**
-   * Compliance regulatório
-   * Segurança de dados financeiros
-   * Auditoria e rastreabilidade
-   * Resiliência operacional
-
-6. **Healthcare Industry Lens**
-   * HIPAA compliance
-   * Privacidade de dados de saúde
-   * Interoperabilidade
-   * Segurança de PHI
-
-7. **Hybrid Networking Lens**
-   * Conectividade on-premises
-   * Direct Connect e VPN
-   * Roteamento e DNS
-   * Segurança de rede híbrida
+O catálogo tem ainda IoT, SAP, Government, Connected Mobility e Mergers and Acquisitions. A [lista completa](https://docs.aws.amazon.com/wellarchitected/latest/userguide/lens-catalog.html) muda com o tempo. Você também pode criar lenses próprios, com as perguntas da sua empresa.
 
 ### Como usar lenses
 
@@ -409,34 +395,29 @@ Workload: Healthcare Platform
 Lenses selecionados:
 ☑ AWS Well-Architected Framework (sempre)
 ☑ Healthcare Industry Lens
-☑ Serverless Lens
+☑ Serverless Applications Lens
 ☐ SaaS Lens
 ☐ Machine Learning Lens
 ```
 
-Cada lens adiciona perguntas específicas ao questionário.
+Cada lens adiciona um questionário próprio. Comece só com o framework e acrescente um lens por vez.
 
 
 ## Automação e integração
 
 ### Integração com Trusted Advisor
 
-O Well-Architected Tool pode importar recomendações do Trusted Advisor:
+O Well-Architected Tool pode mostrar verificações do Trusted Advisor ao lado das perguntas. Assim, parte das respostas se apoia em dados da conta, e não só na memória do time.
 
-1. No workload, clique em "Improvement plan"
-2. Clique em "Integrate with Trusted Advisor"
-3. Revise as recomendações importadas
-4. Marque como implementadas conforme progride
+1. Ao criar ou editar o workload, informe os IDs das contas
+2. Na seção do Trusted Advisor, escolha "Activate Trusted Advisor"
+3. Nas outras contas associadas, crie a role que permite a leitura
 
-**Benefícios**:
-* Recomendações automáticas baseadas na sua conta
-* Verificações práticas de configuração
-* Economia de custos identificada
-* Limites de serviço monitorados
+A integração exige um plano de suporte Business ou Enterprise e só funciona no lens principal do framework.
 
 ### API e automação
 
-Use a API para automatizar revisões:
+A API serve para consultar resultados e levar os riscos para outras ferramentas:
 
 **Listar workloads**:
 
@@ -444,150 +425,69 @@ Use a API para automatizar revisões:
 aws wellarchitected list-workloads
 ```
 
-**Obter respostas de um workload**:
+**Listar as perguntas com risco alto**:
 
 ```bash
 aws wellarchitected list-answers \
-  --workload-id "abc123" \
-  --lens-alias "wellarchitected"
+  --workload-id "$WORKLOAD_ID" \
+  --lens-alias wellarchitected \
+  --query 'AnswerSummaries[?Risk==`HIGH`].[PillarId,QuestionId,QuestionTitle]' \
+  --output table
 ```
 
-**Atualizar resposta programaticamente**:
+**Atualizar uma resposta**:
+
+Os identificadores não são "SEC 1" ou "REL 2". Consulte a pergunta para descobrir o `QuestionId` e o `ChoiceId` de cada opção:
 
 ```bash
+# Ver perguntas e opções do pilar de segurança
+aws wellarchitected list-answers \
+  --workload-id "$WORKLOAD_ID" \
+  --lens-alias wellarchitected \
+  --pillar-id security \
+  --query 'AnswerSummaries[].{Id:QuestionId,Pergunta:QuestionTitle,Opcoes:Choices[].[ChoiceId,Title]}'
+
+# Registrar a resposta com os valores encontrados
 aws wellarchitected update-answer \
-  --workload-id "abc123" \
-  --lens-alias "wellarchitected" \
-  --question-id "sec-1" \
-  --selected-choices "sec_1_1" "sec_1_2" \
-  --notes "Implementado AWS Secrets Manager"
+  --workload-id "$WORKLOAD_ID" \
+  --lens-alias wellarchitected \
+  --question-id "<question-id>" \
+  --selected-choices "<choice-id-1>" "<choice-id-2>" \
+  --notes "Segredos migrados para o Secrets Manager"
 ```
 
-### Terraform para gerenciar workloads
+O `update-answer` substitui a seleção anterior. Envie todas as opções que se aplicam, e não só a nova.
 
-```terraform
-resource "aws_wellarchitected_workload" "production" {
-  workload_name = "E-commerce Production"
-  description   = "Plataforma de e-commerce"
-  environment   = "PRODUCTION"
-  
-  account_ids = [
-    "123456789012",
-    "987654321098"
-  ]
-  
-  aws_regions = [
-    "us-east-1",
-    "us-west-2"
-  ]
-  
-  lenses = [
-    "wellarchitected",
-    "serverless"
-  ]
-  
-  review_owner = "arquitetura@company.com"
-  
-  tags = {
-    Team        = "Platform"
-    Environment = "Production"
-    CostCenter  = "Engineering"
-  }
-}
+### E o Terraform?
 
-# Criar milestone automaticamente
-resource "aws_wellarchitected_milestone" "q1_2026" {
-  workload_id   = aws_wellarchitected_workload.production.id
-  milestone_name = "Q1-2026-Review"
-}
-```
+O provider AWS do Terraform não tem recursos para workloads e milestones do Well-Architected Tool. Para automatizar a criação em várias contas, use a CLI ou um SDK no pipeline. As respostas em si devem continuar vindo de pessoas: uma revisão preenchida por script perde o propósito.
 
 
-## Casos de uso práticos
+## Um exemplo do começo ao fim
 
-### Caso 1: Startup preparando para crescimento
+O caso abaixo é fictício e mostra como uma revisão vira trabalho no backlog.
 
-**Situação**: Startup com 10k usuários, crescendo 20% ao mês.
+**Situação**: uma startup com uma aplicação web em EC2 e RDS, em uma única zona de disponibilidade, crescendo rápido.
 
-**Revisão inicial**:
-```
-Confiabilidade: 25% (6 HRI)
-- Sem backups
-- Single AZ
-- Sem monitoramento
-- Sem testes de carga
-```
+**Riscos altos encontrados em confiabilidade**:
 
-**Ações prioritárias**:
-1. Implementar AWS Backup (1 dia)
-2. Migrar RDS para Multi-AZ (2 horas)
-3. Configurar CloudWatch Alarms (1 dia)
-4. Implementar Auto Scaling (3 dias)
+* Sem backup automatizado fora do RDS
+* Banco em uma única zona de disponibilidade
+* Nenhum alarme além dos padrões
+* Recuperação nunca testada
 
-**Resultado após 1 mês**:
-```
-Confiabilidade: 65% (1 HRI, 2 MRI)
-- Backups diários configurados ✅
-- Multi-AZ implementado ✅
-- Alarms críticos ativos ✅
-- Auto Scaling funcionando ✅
-```
+**O que o time decidiu**:
 
-### Caso 2: Empresa reduzindo custos
+| Ação | Responsável | Como saber que terminou |
+|------|-------------|-------------------------|
+| Configurar AWS Backup | Plataforma | Restauração testada em outra conta |
+| Ativar Multi-AZ no RDS | Plataforma | Failover testado em horário combinado |
+| Criar alarmes dos sintomas que o usuário percebe | Aplicação | Alerta chega a quem está de plantão |
+| Testar a recuperação a cada trimestre | Ambos | Tempo medido e registrado |
 
-**Situação**: Empresa com $50k/mês em AWS, buscando otimização.
+**Na revisão seguinte**, as respostas são atualizadas com o que foi testado, e um novo milestone mostra a diferença.
 
-**Revisão inicial**:
-```
-Otimização de Custos: 30% (5 HRI)
-- Instâncias oversized
-- Sem Reserved Instances
-- Recursos ociosos não identificados
-- Sem tagging de custos
-```
-
-**Ações prioritárias**:
-1. Rightsizing de instâncias (economia: $8k/mês)
-2. Comprar Reserved Instances (economia: $12k/mês)
-3. Implementar tagging strategy (visibilidade)
-4. Configurar AWS Budgets (controle)
-
-**Resultado após 3 meses**:
-```
-Otimização de Custos: 75% (0 HRI, 1 MRI)
-- Economia total: $20k/mês (40%)
-- Visibilidade completa de custos ✅
-- Alertas de budget configurados ✅
-- Processo de revisão mensal ✅
-```
-
-### Caso 3: Empresa preparando para auditoria
-
-**Situação**: Empresa precisa passar em auditoria SOC 2.
-
-**Revisão inicial**:
-```
-Segurança: 40% (8 HRI)
-- Logs não centralizados
-- Sem MFA obrigatório
-- Credenciais hardcoded
-- Sem criptografia em repouso
-```
-
-**Ações prioritárias**:
-1. Centralizar logs no CloudTrail (1 semana)
-2. Forçar MFA via SCP (1 dia)
-3. Migrar credenciais para Secrets Manager (2 semanas)
-4. Habilitar criptografia em todos os recursos (1 semana)
-
-**Resultado após 2 meses**:
-```
-Segurança: 85% (0 HRI, 2 MRI)
-- Auditoria aprovada ✅
-- Todos os requisitos atendidos ✅
-- Documentação completa ✅
-- Processo de revisão contínua ✅
-```
+Repare na última coluna. "Configurar backup" não reduz o risco se ninguém nunca restaurou um.
 
 
 ## Dicas para uma revisão efetiva
@@ -595,6 +495,7 @@ Segurança: 85% (0 HRI, 2 MRI)
 ### 1. Seja honesto nas respostas
 
 ❌ **Errado**: Marcar opções que você "planeja implementar"
+
 ✅ **Correto**: Marcar apenas o que está realmente implementado
 
 A ferramenta só é útil se refletir a realidade atual.
@@ -613,7 +514,7 @@ Pergunta: Como você implementa resiliência?
 
 Notas: "Atualmente single-AZ devido a restrições de custo.
 Planejamos migrar para Multi-AZ em Q2 quando budget permitir.
-Risco aceito pela liderança em 15/01/2026.
+Risco aceito pela liderança em 15/01/2027.
 Backups diários mitigam parcialmente o risco."
 ```
 
@@ -660,9 +561,9 @@ Revisão: Reavaliar em 12 meses se RTO mudar.
 
 ### 1. Tratar como checklist de compliance
 
-**Erro**: "Precisamos ter 100% em todos os pilares"
+**Erro**: "Precisamos zerar todos os riscos"
 
-**Correto**: Use como guia de melhoria contínua. 80-85% é excelente para a maioria dos workloads. Alguns HRIs podem ser riscos aceitos conscientemente.
+**Correto**: Use como guia de melhoria contínua. Alguns riscos podem ser aceitos conscientemente, desde que a decisão esteja registrada, com responsável e data de reavaliação.
 
 ### 2. Fazer revisão apenas uma vez
 
@@ -705,45 +606,16 @@ Revisão: Reavaliar em 12 meses se RTO mudar.
 
 Como medir se suas revisões estão gerando valor?
 
-### Métricas técnicas
+Poucas métricas bastam:
 
-* **Redução de HRIs**: Meta de -50% a cada trimestre
-* **Aumento de score**: +10-15% por pilar a cada revisão
-* **Tempo de resolução**: Média de dias para resolver HRIs
-* **Cobertura**: % de workloads com revisão ativa
+* **Riscos altos em aberto**: Total por workload e há quanto tempo cada um está aberto
+* **Ações concluídas**: Quantas saíram do papel desde a última revisão
+* **Cobertura**: Quantos workloads críticos têm revisão em dia
+* **Incidentes**: Quantos vieram de um risco que a revisão já tinha apontado
 
-### Métricas de negócio
+A última é a mais reveladora. Um incidente causado por um risco conhecido mostra que o problema está na priorização, e não na revisão.
 
-* **Redução de incidentes**: Menos outages após melhorias de confiabilidade
-* **Economia de custos**: $ economizado com otimizações
-* **Tempo de recovery**: RTO/RPO melhorados
-* **Compliance**: Auditorias aprovadas
-
-### Métricas de processo
-
-* **Frequência de revisões**: Aderência ao ciclo planejado
-* **Participação**: Número de pessoas envolvidas
-* **Ações implementadas**: % de HRIs resolvidos
-* **Tempo de revisão**: Eficiência do processo
-
-**Exemplo de dashboard**:
-
-```
-Q1 2026 - Well-Architected Metrics
-
-Workloads revisados: 8/10 (80%)
-HRIs totais: 15 → 6 (-60%) ✅
-Score médio: 52% → 68% (+16%) ✅
-Economia de custos: $18k/mês ✅
-Incidentes P1: 4 → 1 (-75%) ✅
-Tempo médio de revisão: 2.5h
-
-Top melhorias:
-1. Backups automatizados (8 workloads)
-2. Multi-AZ implementado (5 workloads)
-3. CloudWatch Alarms (8 workloads)
-4. Rightsizing de instâncias (6 workloads)
-```
+Evite metas de redução percentual. Elas incentivam o time a marcar opções que ainda não implementou.
 
 ## Integrando com outros frameworks
 
@@ -776,20 +648,20 @@ O Well-Architected complementa outros frameworks:
 
 ## Checklist para começar hoje
 
-**Preparação (30 minutos)**:
+**Preparação**:
 - [ ] Acesse o Well-Architected Tool no console
 - [ ] Identifique 1-2 workloads para revisar primeiro
 - [ ] Reúna informações básicas (regiões, contas, arquitetura)
-- [ ] Agende 2-3 horas para a primeira revisão
+- [ ] Reserve tempo na agenda de quem conhece a arquitetura
 
-**Primeira revisão (2-3 horas)**:
+**Primeira revisão**:
 - [ ] Crie o workload na ferramenta
 - [ ] Selecione lenses relevantes
 - [ ] Responda todas as perguntas com honestidade
 - [ ] Adicione notas explicativas
 - [ ] Gere o relatório
 
-**Análise e planejamento (1 hora)**:
+**Análise e planejamento**:
 - [ ] Revise HRIs e MRIs identificados
 - [ ] Priorize por impacto e esforço
 - [ ] Crie itens no backlog
@@ -814,22 +686,15 @@ O Well-Architected complementa outros frameworks:
 
 * [Well-Architected Framework Whitepaper](https://docs.aws.amazon.com/wellarchitected/latest/framework/)
 * [Well-Architected Tool Documentation](https://docs.aws.amazon.com/wellarchitected/latest/userguide/)
-* [Well-Architected Labs](https://wellarchitectedlabs.com/) - Exercícios práticos
 * [AWS Architecture Center](https://aws.amazon.com/architecture/)
-* [Well-Architected Lenses](https://aws.amazon.com/architecture/well-architected/lenses/)
-
-### Treinamentos
-
-* AWS Skill Builder: "AWS Well-Architected" (gratuito)
-* AWS Training: "Architecting on AWS" (pago)
-* AWS Workshops: Hands-on labs práticos
+* [Catálogo de lenses](https://docs.aws.amazon.com/wellarchitected/latest/userguide/lens-catalog.html)
 
 ### Comunidade
 
 * [r/aws no Reddit](https://reddit.com/r/aws)
 * [AWS re:Post](https://repost.aws/)
 * [AWS Architecture Blog](https://aws.amazon.com/blogs/architecture/)
-* AWS User Groups locais
+* AWS User Groups, como o de João Pessoa
 
 
 ## Conclusão
@@ -850,12 +715,12 @@ Os principais pontos para lembrar:
 1. **Não é uma regra obrigatória**: São recomendações que você adapta ao seu contexto
 2. **Seja honesto**: A ferramenta só é útil se refletir a realidade
 3. **Revise periodicamente**: 3, 6 ou 12 meses dependendo do workload
-4. **Priorize com inteligência**: Nem tudo precisa ser 100%
+4. **Priorize com inteligência**: Nem todo risco precisa ser resolvido agora
 5. **Documente decisões**: Use notas para explicar o "por quê"
 6. **Envolva a equipe**: Revisões colaborativas são mais efetivas
 7. **Transforme em ação**: HRIs e MRIs devem virar itens no backlog
 
 A diferença entre arquiteturas que escalam com sucesso e aquelas que acumulam débito técnico está na disciplina de revisão contínua. O Well-Architected Framework fornece essa estrutura.
 
-Não espere ter problemas para começar. Faça sua primeira revisão hoje Arquitetura bem feita não é acidente. É resultado de revisão, aprendizado e melhoria contínua.
+Não espere ter problemas para começar. Faça sua primeira revisão hoje. Arquitetura bem feita não é acidente. É resultado de revisão, aprendizado e melhoria contínua.
 
