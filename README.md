@@ -30,6 +30,7 @@ O índice é atualizado apenas no deploy de produção (`CONTEXT=production`). B
 - `posts/`: artigos. O nome do arquivo define a URL (`2026-03-20-meu-post.md` vira `/meu-post/`), então não renomeie um post publicado.
 - `src/data/categories.js`: categorias, nomes e cores. Ao criar uma, inclua também em `static/admin/config.yml`.
 - `src/data/series.js`: séries e ordem de leitura. A primeira aparece na home.
+- `src/data/giscus.js`: comentários, guardados no GitHub Discussions deste repositório. Modere pela aba Discussions. O `giscus.json` define os endereços que podem exibi-los.
 - `src/data/social.js`: links do rodapé e da página Sobre mim.
 - `src/styles/`: cores dos temas em `global.css`, texto dos posts em `post.css`, código em `prism.css`.
 - `/admin`: editor Decap CMS.

@@ -76,11 +76,7 @@ const BlogPost = ({ data, pageContext }) => {
             )}
           </nav>
 
-          <Comments
-            key={fields.slug}
-            slug={fields.slug}
-            title={frontmatter.title}
-          />
+          <Comments key={fields.slug} slug={fields.slug} />
         </article>
       </div>
     </Layout>
