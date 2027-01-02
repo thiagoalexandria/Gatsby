@@ -4,8 +4,8 @@ title: "AWS Backup em Organizações: Cópias Cross-Account e Cross-Region com T
 description: Backup na mesma conta e na mesma região não protege contra uma
   credencial comprometida nem contra a perda de uma região. Neste artigo,
   montamos com Terraform um backup centralizado para toda a organização, com
-  políticas do AWS Organizations, conta de backup delegada, criptografia com KMS
-  e cópias para outra conta em outra região.
+  políticas do AWS Organizations, conta de backup delegada, criptografia com KMS,
+  cópias para outra conta em outra região e cofre air-gapped.
 date: 2027-02-01
 category: aws
 background: "#FF9900"
@@ -37,19 +37,21 @@ Neste artigo, você vai aprender:
 * Como criar uma política de backup que vale para toda a organização
 * Como configurar o KMS, a causa mais comum de falha em cópias entre contas
 * Como impedir que os backups sejam apagados
+* Quando acrescentar um cofre logicamente isolado (*air-gapped*)
 * Como testar a cópia e a restauração
 
 Se você ainda não tem uma estrutura de contas, comece por [Estruturando Multi-Account do Zero](https://thiagoalexandria.com.br/estruturando-multi-account-do-zero/).
 
 ## O cenário
 
-Três contas de uma mesma organização, com IDs fictícios:
+Quatro contas de uma mesma organização, com IDs fictícios:
 
 | Conta | ID | Papel |
 |-------|----|-------|
 | Management | `111111111111` | Habilita os serviços e delega a administração |
 | Backup | `222222222222` | Guarda as cópias e gerencia as políticas |
 | App-Production | `333333333333` | Roda a aplicação, em `sa-east-1` |
+| Recovery | `444444444444` | Restaura os dados críticos, usada na seção 6 |
 
 O fluxo de cada backup:
 
@@ -696,12 +698,167 @@ resource "aws_organizations_policy_attachment" "protect_backups" {
 
 A exclusão automática por retenção continua funcionando, porque quem a executa é o próprio AWS Backup.
 
+## 6. Cofre logicamente isolado (air-gapped)
+
+O cofre central protege contra quem invade a conta da aplicação. Falta um cenário: e se a conta invadida for a própria conta Backup?
+
+Para esse caso existe o *logically air-gapped vault*. Os backups ficam em uma conta que pertence ao próprio serviço AWS Backup, fora das suas, e o cofre já nasce travado.
+
+| | Cofre comum | Cofre air-gapped |
+|---|-------------|------------------|
+| Onde os dados ficam | Na sua conta | Em uma conta do serviço AWS Backup |
+| Vault Lock | Opcional, em governança ou conformidade | Sempre em conformidade |
+| Retenção mínima | Definida por você | 7 dias ou mais |
+| Criptografia | Chave sua ou da AWS | Chave da AWS por padrão, ou uma chave sua |
+| Restaurar em outra conta | Exige copiar o backup antes | Direto, compartilhando o cofre pelo RAM |
+
+"Logicamente" é a palavra importante. Não há desconexão física: o isolamento vem da conta separada, da trava e das permissões.
+
+**Diretório `02-backup-account`, arquivo `airgapped.tf` (conta Backup, us-east-1)**:
+
+```terraform
+variable "recovery_account_id" {
+  description = "Conta de recuperação que poderá restaurar direto do cofre"
+  type        = string
+}
+
+# Nasce travado em modo conformidade. Não há modo governança aqui.
+resource "aws_backup_logically_air_gapped_vault" "critical" {
+  name               = "critical-airgapped-vault"
+  min_retention_days = 7
+  max_retention_days = 400
+}
+
+resource "aws_backup_vault_policy" "critical" {
+  backup_vault_name = aws_backup_logically_air_gapped_vault.critical.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowCopyFromOrganization"
+      Effect    = "Allow"
+      Principal = "*"
+      Action    = "backup:CopyIntoBackupVault"
+      Resource  = "*"
+      Condition = {
+        StringEquals = {
+          "aws:PrincipalOrgID" = var.organization_id
+        }
+      }
+    }]
+  })
+}
+
+# Compartilha o cofre para restauração, sem copiar os dados
+resource "aws_ram_resource_share" "critical" {
+  name                      = "critical-airgapped-vault"
+  allow_external_principals = false
+}
+
+resource "aws_ram_resource_association" "critical" {
+  resource_share_arn = aws_ram_resource_share.critical.arn
+  resource_arn       = aws_backup_logically_air_gapped_vault.critical.arn
+}
+
+resource "aws_ram_principal_association" "recovery" {
+  resource_share_arn = aws_ram_resource_share.critical.arn
+  principal          = var.recovery_account_id
+}
+```
+
+O compartilhamento só aceita contas individuais, e não a organização ou uma OU. Quem recebe pode ver e restaurar, mas não apagar. Se o compartilhamento do RAM com a organização não estiver habilitado, a conta Recovery precisa aceitar um convite, que expira em 12 horas.
+
+Mantive a chave padrão da AWS de propósito. Com uma chave sua, a restauração volta a depender de uma conta sua, que é o que queremos evitar. Se uma norma exigir chave própria, guarde-a em uma conta separada. Essa escolha não pode ser mudada depois de criar o cofre.
+
+### Enviando só o que é crítico
+
+Uma segunda política cuida dessa cópia. Assim, só os recursos com a tag `backup-airgapped = "true"` vão para o cofre isolado.
+
+**Diretório `04-backup-policies`, arquivo `airgapped.tf` (conta Backup)**:
+
+```terraform
+locals {
+  airgapped_vault_arn = "arn:aws:backup:us-east-1:${var.backup_account_id}:backup-vault:critical-airgapped-vault"
+}
+
+resource "aws_organizations_policy" "airgapped" {
+  name        = "org-backup-airgapped"
+  description = "Cópia semanal dos dados críticos para o cofre isolado"
+  type        = "BACKUP_POLICY"
+
+  content = jsonencode({
+    plans = {
+      org-airgapped = {
+        regions = {
+          "@@assign" = ["sa-east-1"]
+        }
+
+        rules = {
+          weekly = {
+            schedule_expression            = { "@@assign" = "cron(0 7 ? * 1 *)" } # domingo às 04:00 de Brasília
+            start_backup_window_minutes    = { "@@assign" = "60" }
+            complete_backup_window_minutes = { "@@assign" = "720" }
+            target_backup_vault_name       = { "@@assign" = "org-backup-vault" }
+
+            lifecycle = {
+              delete_after_days = { "@@assign" = "14" }
+            }
+
+            copy_actions = {
+              (local.airgapped_vault_arn) = {
+                target_backup_vault_arn = { "@@assign" = local.airgapped_vault_arn }
+
+                lifecycle = {
+                  delete_after_days = { "@@assign" = "90" }
+                }
+              }
+            }
+          }
+        }
+
+        selections = {
+          tags = {
+            critical-resources = {
+              iam_role_arn = { "@@assign" = "arn:aws:iam::$account:role/OrgBackupRole" }
+              tag_key      = { "@@assign" = "backup-airgapped" }
+              tag_value    = { "@@assign" = ["true"] }
+            }
+          }
+        }
+      }
+    }
+  })
+}
+
+resource "aws_organizations_policy_attachment" "airgapped" {
+  policy_id = aws_organizations_policy.airgapped.id
+  target_id = var.target_ou_id
+}
+```
+
+Ela é independente da tag `backup`. Um banco crítico recebe as duas e fica com a cópia diária no cofre central e a semanal no cofre isolado.
+
+Três cuidados antes de ligar:
+
+* **A trava não tem volta.** Não existe modo governança aqui. Teste com retenção de 7 dias e um volume pequeno.
+* **Instâncias RDS não copiam para um cofre air-gapped em outra região.** Para elas, crie o cofre isolado também em `sa-east-1` e mantenha a cópia entre regiões no cofre central. Aurora suporta a cópia direta entre contas e regiões.
+* **O custo é separado.** O armazenamento tem tarifa própria, sem o nível gratuito de alguns serviços, e soma com as outras cópias.
+
+### E se a conta Backup ficar inacessível?
+
+O compartilhamento pelo RAM precisa estar feito antes do incidente. Para o caso em que a conta dona do cofre foi perdida, o AWS Backup tem a aprovação por várias pessoas (*multi-party approval*): um time de aprovadores, definido com antecedência, libera o acesso ao cofre a partir de uma conta de recuperação, de preferência em outra organização. Vale para quem trata ransomware como risco concreto e consegue ensaiar o processo.
+
+### Preciso disso?
+
+Comece sem ele. O cofre central com Vault Lock em conformidade, em outra conta e outra região, já cobre a maioria dos cenários. Acrescente o cofre isolado para os dados sem os quais a empresa para, ou quando uma exigência regulatória pedir cópia isolada.
+
 ## Aplicando
 
 ```bash
 export TF_VAR_management_account_id=111111111111
 export TF_VAR_backup_account_id=222222222222
 export TF_VAR_workload_account_id=333333333333
+export TF_VAR_recovery_account_id=444444444444
 export TF_VAR_organization_id=o-exemplo12345
 export TF_VAR_workloads_ou_id=ou-abcd-11111111
 export TF_VAR_target_ou_id=ou-abcd-22222222
@@ -720,7 +877,7 @@ terraform -chdir=01-organization apply tfplan
 
 ## Testando de ponta a ponta
 
-Não espere a madrugada para descobrir se funciona. Os comandos abaixo usam três perfis da AWS CLI: `app-production`, `backup` e `management`.
+Não espere a madrugada para descobrir se funciona. Os comandos abaixo usam os perfis `app-production`, `backup` e `recovery` da AWS CLI.
 
 ### 1. A política chegou na conta?
 
@@ -795,6 +952,8 @@ aws backup list-recovery-points-by-backup-vault \
   --output table
 ```
 
+Para testar o cofre isolado, repita o `start-copy-job` trocando o destino por `critical-airgapped-vault`. Lembre que essa cópia só some quando a retenção acabar: use `DeleteAfterDays=7`.
+
 ### 4. Dá para restaurar?
 
 Backup sem restauração testada é só uma esperança. Faça o teste na própria conta Backup ou, melhor, em uma conta de recuperação separada:
@@ -810,6 +969,16 @@ aws backup get-recovery-point-restore-metadata \
 Essa resposta traz os metadados para o `start-restore-job`. Ajuste o que depende da região, como a zona de disponibilidade, e informe uma role de restauração que exista na conta.
 
 Para trazer os dados de volta à produção, copie o backup no sentido inverso. Para isso, o cofre de destino precisa de uma política que aceite a cópia, e a chave `central-backup` precisa liberar a conta que vai receber. Deixe esse caminho documentado e testado antes de precisar dele.
+
+No cofre isolado, a conta Recovery restaura sem copiar nada. Ela só precisa informar de quem é o cofre:
+
+```bash
+aws backup list-recovery-points-by-backup-vault \
+  --backup-vault-name critical-airgapped-vault \
+  --backup-vault-account-id 222222222222 \
+  --region us-east-1 \
+  --profile recovery
+```
 
 Depois do primeiro teste manual, use o *restore testing* do AWS Backup para repetir a restauração de forma agendada.
 
@@ -865,6 +1034,7 @@ Estime com os valores atuais da [página de preços](https://aws.amazon.com/back
 - [ ] Recursos criptografados com chave própria, e não com `aws/*`
 - [ ] Política testada em uma OU pequena antes de expandir
 - [ ] Cópia conferida na conta Backup
+- [ ] Dados críticos identificados e, se fizer sentido, copiados para o cofre air-gapped
 - [ ] Restauração testada e com tempo medido
 - [ ] Alerta para cópias com falha
 
@@ -878,6 +1048,7 @@ Os pontos para levar:
 2. **KMS primeiro**: a chave do recurso decide se a cópia é possível
 3. **Política na OU, base na conta**: a política só funciona onde o cofre e a role já existem
 4. **Trava com calma**: governança até validar, conformidade depois
-5. **Restaurar é o teste**: o resto é configuração
+5. **Air-gapped para o que é vital**: uma camada a mais para os dados críticos, e não para tudo
+6. **Restaurar é o teste**: o resto é configuração
 
 Comece com uma conta e um volume de teste. Quando a restauração funcionar a partir da conta Backup, expandir é só mudar a OU.
