@@ -1,0 +1,8 @@
+{
+  "origins": ["https://thiagoalexandria.com.br"],
+  "originsRegex": [
+    "^https://[a-z0-9-]+--thiagoalexandria\\.netlify\\.app$",
+    "^http://localhost:[0-9]+$"
+  ],
+  "defaultCommentOrder": "oldest"
+}

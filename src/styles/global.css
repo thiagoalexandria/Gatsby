@@ -524,8 +524,12 @@ main:focus {
     padding-left: 20px;
   }
   .header {
+    gap: 8px;
     padding-top: 12px;
     padding-bottom: 12px;
+  }
+  .header__name {
+    font-size: 18px;
   }
   .wide-only {
     display: none;
@@ -623,5 +627,22 @@ main:focus {
   }
   .page h1 {
     font-size: 36px;
+  }
+}
+
+@media (max-width: 359px) {
+  .header__name {
+    font-size: 16px;
+  }
+  .header .button-small {
+    padding: 0 8px;
+  }
+  .header {
+    gap: 4px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+  .header__actions {
+    gap: 0;
   }
 }
