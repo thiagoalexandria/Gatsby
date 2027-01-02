@@ -1,8 +1,8 @@
 ---
 image: /assets/img/AWS.png
-title: Usando Kiro para Estruturar Operacoes de Infraestrutura
-description: Guia pratico sobre como utilizar o Kiro para estruturar operacoes
-  de infraestrutura com MCP Servers, Steering e Agents.
+title: Usando Kiro para Estruturar Operações de Infraestrutura
+description: Guia prático sobre como utilizar o Kiro para estruturar operações
+  de infraestrutura com MCP Servers, Steering, Agents e Hooks.
 date: 2026-04-06
 category: devops
 background: "#05A6F0"
@@ -29,122 +29,66 @@ categories:
   - AWS
   - TERRAFORM
 ---
-Times de infraestrutura lidam diariamente com incidentes, mudancas, provisionamento, troubleshooting e decisoes que precisam ser rapidas, mas tambem consistentes. O desafio nao e apenas executar tarefas, e sim manter coerencia operacional, padronizacao e rastreabilidade ao longo do tempo.
+Times de infraestrutura lidam diariamente com incidentes, mudanças, provisionamento, troubleshooting e decisões que precisam ser rápidas, mas também consistentes. O desafio não é apenas executar tarefas, e sim manter coerência operacional, padronização e rastreabilidade ao longo do tempo.
 
-E nesse cenario que o Kiro se torna uma peca estrategica. Quando bem configurado, ele deixa de ser apenas uma ferramenta e passa a atuar como uma camada de inteligencia operacional, utilizando MCP Servers para interagir com AWS e Terraform, aplicando Steering para manter padroes e utilizando Agents para automatizar fluxos recorrentes.
+É nesse cenário que o Kiro se torna uma peça estratégica. Quando bem configurado, ele usa MCP Servers para interagir com AWS e Terraform, aplica Steering para manter padrões e utiliza Agents e Hooks para automatizar fluxos recorrentes.
 
-## O que sao MCP Servers
+Se você ainda não conhece a ferramenta, comece pelo artigo sobre [troubleshooting de Kubernetes com Kiro](https://thiagoalexandria.com.br/troubleshooting-de-ambiente-kubernetes-com-kiro/).
 
-MCP (Model Context Protocol) e um protocolo que permite ao Kiro se conectar com ferramentas externas de forma estruturada. Atraves de MCP Servers, o Kiro consegue executar comandos AWS, consultar documentacao, gerar diagramas, analisar custos e muito mais.
+## O que são MCP Servers
 
-A configuracao dos MCP Servers fica em `.kiro/settings/mcp.json` no workspace ou em `~/.kiro/settings/mcp.json` para configuracao global.
+MCP (Model Context Protocol) é um protocolo que permite ao Kiro se conectar com ferramentas externas de forma estruturada. Através de MCP Servers, o Kiro consegue chamar APIs da AWS, consultar documentação, analisar custos e muito mais.
 
-## MCP Servers para Operacoes AWS
+A configuração dos MCP Servers fica em `.kiro/settings/mcp.json` no workspace ou em `~/.kiro/settings/mcp.json` para configuração global.
 
-Vamos explorar os principais MCP Servers que transformam o Kiro em uma ferramenta poderosa para operacoes de infraestrutura.
+## MCP Servers para operações AWS
 
-### AWS API MCP Server
+Três servidores cobrem a maior parte do trabalho de infraestrutura.
 
-O `aws-api-mcp-server` permite executar comandos AWS CLI diretamente pelo Kiro. E o servidor mais fundamental para operacoes.
+### AWS MCP Server
 
-Configuracao:
+É o servidor gerenciado pela própria AWS. Ele chama as APIs da sua conta e também pesquisa a documentação oficial. Se você usava o `aws-api-mcp-server`, [este é o substituto](https://github.com/awslabs/mcp/blob/main/src/aws-api-mcp-server/MIGRATION.md): remova a entrada antiga, porque manter os dois causa conflito de ferramentas.
+
+Pré-requisitos: AWS CLI 2.32 ou superior, [uv](https://docs.astral.sh/uv/) instalado e credenciais ativas (`aws login`).
 
 ```json
 {
   "mcpServers": {
-    "aws-api": {
+    "aws-mcp": {
       "command": "uvx",
-      "args": ["awslabs.aws-api-mcp-server@latest"],
-      "env": {
-        "AWS_PROFILE": "default",
-        "AWS_REGION": "us-east-1"
-      },
-      "disabled": false,
-      "autoApprove": []
+      "timeout": 100000,
+      "transport": "stdio",
+      "args": [
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--read-only",
+        "--metadata",
+        "AWS_REGION=us-east-1"
+      ]
     }
   }
 }
 ```
 
-Com esse servidor, voce pode pedir ao Kiro coisas como:
+A opção `--read-only` esconde as ferramentas que podem precisar de permissão de escrita. Comece com ela e retire só quando precisar criar ou alterar recursos. Para usar um perfil específico, acrescente `"--profile", "nome-do-perfil"` aos argumentos.
 
-- "Liste todas as instancias EC2 paradas ha mais de 30 dias"
-- "Quais security groups nao estao sendo usados?"
+Com esse servidor, você pode pedir ao Kiro coisas como:
+
+- "Liste todas as instâncias EC2 paradas há mais de 30 dias"
+- "Quais security groups não estão sendo usados?"
 - "Mostre os buckets S3 sem versionamento habilitado"
-
-### AWS Documentation MCP Server
-
-O `aws-documentation-mcp-server` da ao Kiro acesso a documentacao oficial da AWS. Isso e util quando voce precisa de informacoes atualizadas sobre servicos.
-
-Configuracao:
-
-```json
-{
-  "mcpServers": {
-    "aws-docs": {
-      "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": []
-    }
-  }
-}
-```
-
-Exemplos de uso:
-
-- "Qual o limite de ENIs por tipo de instancia?"
-- "Como funciona o lifecycle do S3 Intelligent-Tiering?"
-- "Quais sao as quotas do Lambda?"
-
-### AWS Diagram MCP Server
-
-O `aws-diagram-mcp-server` gera diagramas de arquitetura usando a biblioteca Python Diagrams. Perfeito para documentacao e apresentacoes.
-
-Configuracao:
-
-```json
-{
-  "mcpServers": {
-    "aws-diagram": {
-      "command": "uvx",
-      "args": ["awslabs.aws-diagram-mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": []
-    }
-  }
-}
-```
-
-Voce pode pedir:
-
-- "Gere um diagrama da arquitetura com ALB, ECS e RDS"
-- "Crie um diagrama mostrando a VPC com subnets publicas e privadas"
-- "Desenhe a arquitetura de um pipeline CI/CD com CodePipeline"
+- "Qual o limite de ENIs por tipo de instância?"
 
 ### Terraform MCP Server
 
-O `terraform-mcp-server` permite interagir com codigo Terraform, executar comandos e consultar documentacao de providers.
-
-Configuracao:
+O servidor mantido pela HashiCorp consulta o Terraform Registry. Com ele, o Kiro escreve código a partir da documentação atual dos providers e módulos, e não só do que o modelo aprendeu no treinamento. Ele roda em Docker:
 
 ```json
 {
   "mcpServers": {
     "terraform": {
-      "command": "uvx",
-      "args": ["awslabs.terraform-mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": []
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "hashicorp/terraform-mcp-server:1.5.0"]
     }
   }
 }
@@ -152,15 +96,15 @@ Configuracao:
 
 Casos de uso:
 
-- "Execute terraform plan nesse diretorio"
-- "Qual a documentacao do resource aws_lambda_function?"
-- "Valide o codigo Terraform com Checkov"
+- "Qual a documentação do resource aws_lambda_function?"
+- "Qual a versão mais recente do provider AWS?"
+- "Quais módulos do Registry criam uma VPC com subnets privadas?"
+
+Comandos locais, como `terraform plan` e `terraform validate`, o Kiro executa pelo terminal, sem precisar desse servidor.
 
 ### AWS Pricing MCP Server
 
-O `aws-pricing-mcp-server` consulta precos de servicos AWS. Essencial para estimativas de custo.
-
-Configuracao:
+O `aws-pricing-mcp-server` consulta os preços dos serviços AWS. É essencial para estimativas de custo. A identidade usada precisa de permissão `pricing:*`.
 
 ```json
 {
@@ -169,10 +113,10 @@ Configuracao:
       "command": "uvx",
       "args": ["awslabs.aws-pricing-mcp-server@latest"],
       "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR",
+        "AWS_PROFILE": "default",
         "AWS_REGION": "us-east-1"
-      },
-      "disabled": false,
-      "autoApprove": []
+      }
     }
   }
 }
@@ -180,74 +124,59 @@ Configuracao:
 
 Exemplos:
 
-- "Quanto custa uma instancia m6i.xlarge em us-east-1?"
-- "Compare o preco de RDS MySQL vs Aurora"
-- "Qual o custo de 1TB de S3 Standard vs S3 Glacier?"
+- "Quanto custa uma instância m6i.xlarge em us-east-1?"
+- "Compare o preço de RDS MySQL com Aurora"
+- "Qual o custo de 1 TB de S3 Standard e de S3 Glacier?"
 
-## Configuracao Completa
+## Configuração completa
 
-Para ter todos os servidores disponiveis, sua configuracao ficaria assim:
+Para ter os três servidores disponíveis, sua configuração fica assim:
 
 ```json
 {
   "mcpServers": {
-    "aws-api": {
+    "aws-mcp": {
       "command": "uvx",
-      "args": ["awslabs.aws-api-mcp-server@latest"],
-      "env": {
-        "AWS_PROFILE": "default",
-        "AWS_REGION": "us-east-1"
-      },
-      "disabled": false,
-      "autoApprove": []
-    },
-    "aws-docs": {
-      "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": []
-    },
-    "aws-diagram": {
-      "command": "uvx",
-      "args": ["awslabs.aws-diagram-mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": []
+      "timeout": 100000,
+      "transport": "stdio",
+      "args": [
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--read-only",
+        "--metadata",
+        "AWS_REGION=us-east-1"
+      ]
     },
     "terraform": {
-      "command": "uvx",
-      "args": ["awslabs.terraform-mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": []
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "hashicorp/terraform-mcp-server:1.5.0"]
     },
     "aws-pricing": {
       "command": "uvx",
       "args": ["awslabs.aws-pricing-mcp-server@latest"],
       "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR",
+        "AWS_PROFILE": "default",
         "AWS_REGION": "us-east-1"
-      },
-      "disabled": false,
-      "autoApprove": []
+      }
     }
   }
 }
 ```
 
-## Steering para Padronizacao
+Para conferir, abra o Kiro CLI e rode `/mcp`. Os três devem aparecer na lista.
 
-Steering files sao arquivos markdown que dao contexto e instrucoes ao Kiro. Eles ficam em `.kiro/steering/` e podem ser sempre incluidos ou condicionais.
+## Steering para padronização
 
-Exemplo de steering para operacoes AWS (`.kiro/steering/aws-operations.md`):
+Steering files são arquivos markdown que dão contexto e instruções ao Kiro. Eles ficam em `.kiro/steering/`. O cabeçalho define quando cada um é carregado: sempre (`always`), só ao trabalhar com certos arquivos (`fileMatch`), quando a descrição combina com o pedido (`auto`) ou quando você chama pelo nome (`manual`).
+
+Exemplo de steering para operações AWS (`.kiro/steering/aws-operations.md`):
 
 ```markdown
+---
+inclusion: always
+---
+
 # AWS Operations Standards
 
 ## Naming Convention
@@ -268,75 +197,62 @@ All resources must have:
 
 ## Terraform Standards
 - Use modules from internal registry when available
-- State must be stored in S3 with DynamoDB locking
+- State must be stored in S3 with native locking (use_lockfile = true)
 - Always run checkov before apply
 ```
 
-Com esse steering, quando voce pedir ao Kiro para criar recursos, ele automaticamente aplicara esses padroes.
+Com esse steering, quando você pedir ao Kiro para criar recursos, ele leva esses padrões em conta. Steering é orientação, não uma trava: o que não pode acontecer de jeito nenhum deve ser bloqueado com IAM, SCPs ou validação no pipeline.
 
-## Cenarios Praticos
+## Cenários práticos
 
-### Cenario 1: Gerar AMI e Restaurar em Outra Regiao
+Nos exemplos abaixo, os IDs e nomes são fictícios e servem para mostrar o formato. A resposta do Kiro muda conforme a conta, o modelo e o pedido.
 
-Situacao: Voce precisa criar uma AMI de uma instancia em us-east-1 e disponibiliza-la em sa-east-1.
+### Cenário 1: Gerar AMI e restaurar em outra região
 
-Prompt para o Kiro:
+Situação: você precisa criar uma AMI de uma instância em us-east-1 e disponibilizá-la em sa-east-1.
 
-```
-Preciso criar uma AMI da instancia i-0abc123def456 em us-east-1, 
-copiar para sa-east-1 e lancar uma nova instancia la com as mesmas 
-configuracoes de security group e subnet equivalentes.
-```
-
-O Kiro vai:
-
-1. Criar a AMI na regiao de origem
-2. Aguardar a AMI ficar disponivel
-3. Copiar para a regiao de destino
-4. Identificar security groups e subnets equivalentes
-5. Lancar a nova instancia
-
-Output esperado:
-
-```
-Criando AMI da instancia i-0abc123def456...
-AMI criada: ami-0xyz789 (us-east-1)
-
-Copiando AMI para sa-east-1...
-AMI copiada: ami-0abc456 (sa-east-1)
-
-Identificando configuracoes equivalentes em sa-east-1:
-- VPC: vpc-sa-east-prod
-- Subnet: subnet-private-1a
-- Security Group: sg-web-servers
-
-Lancando instancia...
-Nova instancia: i-0new123instance (sa-east-1)
-```
-
-### Cenario 2: Analisar Recursos e Importar para Terraform
-
-Situacao: Voce tem recursos criados manualmente e precisa importa-los para Terraform.
+Este cenário cria recursos. Retire o `--read-only` do AWS MCP Server e use um perfil com permissão só para o necessário.
 
 Prompt para o Kiro:
 
 ```
-Analise os recursos do projeto "api-gateway" na conta e gere o codigo 
-Terraform para importa-los. Inclua VPC, subnets, security groups, 
-ALB e instancias EC2.
+Preciso criar uma AMI da instância i-0abc123def4567890 em us-east-1,
+copiar para sa-east-1 e lançar uma nova instância lá com configurações
+equivalentes de security group e subnet.
+
+Antes de criar qualquer coisa, me mostre o plano e espere minha confirmação.
 ```
 
-O Kiro vai:
+O Kiro deve:
 
-1. Listar recursos com a tag Project=api-gateway
-2. Gerar codigo Terraform para cada recurso
-3. Gerar comandos de import
-4. Validar o codigo gerado
+1. Identificar security groups e subnets equivalentes em sa-east-1
+2. Mostrar o plano e pedir confirmação
+3. Criar a AMI na região de origem e aguardar ficar disponível
+4. Copiar para a região de destino
+5. Lançar a nova instância
 
-Output esperado:
+Dois pontos para conferir no plano: por padrão, a criação da AMI reinicia a instância, e volumes criptografados precisam de uma chave KMS na região de destino.
+
+### Cenário 2: Analisar recursos e importar para Terraform
+
+Situação: você tem recursos criados manualmente e precisa importá-los para o Terraform.
+
+Prompt para o Kiro:
+
+```
+Analise os recursos com a tag Project=api-gateway e gere o código
+Terraform para importá-los. Inclua VPC, subnets, security groups,
+ALB e instâncias EC2. Use blocos import e rode terraform plan no final.
+```
+
+O Kiro deve listar os recursos, gerar o código, criar os blocos de importação e validar o resultado. O código fica neste formato:
 
 ```hcl
-# vpc.tf
+import {
+  to = aws_vpc.api_gateway
+  id = "vpc-0abc123def4567890"
+}
+
 resource "aws_vpc" "api_gateway" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
@@ -348,144 +264,110 @@ resource "aws_vpc" "api_gateway" {
     Project     = "api-gateway"
   }
 }
-
-# Import command:
-# terraform import aws_vpc.api_gateway vpc-0abc123
 ```
 
-### Cenario 3: Analisar Terraform e Estimar Custos
+O que valida o trabalho é o `terraform plan`. Só aplique quando ele mostrar importações e nenhuma alteração ou destruição inesperada.
 
-Situacao: Voce tem um codigo Terraform e precisa estimar o custo mensal.
+### Cenário 3: Analisar Terraform e estimar custos
+
+Situação: você tem um código Terraform e precisa estimar o custo mensal.
 
 Prompt para o Kiro:
 
 ```
-Analise o codigo Terraform no diretorio ./infra e estime o custo 
-mensal considerando us-east-1. Detalhe por recurso.
+Analise o código Terraform no diretório ./infra e estime o custo
+mensal em us-east-1. Para cada recurso, mostre em uma tabela:
+quantidade, preço unitário consultado, horas ou volume considerado e total.
+Liste no final as premissas de uso e o que ficou fora da conta.
 ```
 
-O Kiro vai:
+O Kiro deve ler os arquivos, identificar os recursos, consultar os preços com o servidor de Pricing e montar o relatório.
 
-1. Ler os arquivos Terraform
-2. Identificar recursos provisionados
-3. Consultar precos via AWS Pricing API
-4. Gerar relatorio detalhado
+Pedir as premissas é o que torna a estimativa útil. Horas de instância são previsíveis, mas tráfego, requisições e processamento do NAT Gateway dependem de números que não estão no código. Confira as maiores linhas na [AWS Pricing Calculator](https://calculator.aws/) antes de levar o valor adiante.
 
-Output esperado:
-
-```
-Analise de Custos - ./infra
-
-EC2 Instances:
-- 2x m6i.xlarge (on-demand): $277.40/mes
-- 1x t3.medium (on-demand): $30.37/mes
-
-RDS:
-- 1x db.r6g.large MySQL Multi-AZ: $438.00/mes
-- Storage 100GB gp3: $11.50/mes
-
-ALB:
-- 1x Application Load Balancer: $16.20/mes
-- LCU estimado (1000 req/s): $58.40/mes
-
-S3:
-- 500GB Standard: $11.50/mes
-- 10M requests: $5.00/mes
-
-NAT Gateway:
-- 2x NAT Gateway: $64.80/mes
-- Data processing 1TB: $45.00/mes
-
-Total Estimado: $958.17/mes
-
-Recomendacoes de otimizacao:
-1. Considerar Reserved Instances para EC2 (-40%)
-2. Avaliar Aurora Serverless para RDS se carga variavel
-3. Usar S3 Intelligent-Tiering para dados com acesso variavel
-```
-
-### Cenario 4: Auditoria de Seguranca
+### Cenário 4: Auditoria de segurança
 
 Prompt para o Kiro:
 
 ```
-Faca uma auditoria de seguranca nos recursos da conta focando em:
+Faça uma auditoria de segurança nos recursos da conta focando em:
 - Security groups com regras muito permissivas
-- Buckets S3 publicos ou sem criptografia
-- Instancias EC2 sem IMDSv2
-- IAM users com access keys antigas
+- Buckets S3 públicos
+- Instâncias EC2 que aceitam IMDSv1
+- Usuários IAM com access keys com mais de 90 dias
+
+Classifique por severidade e informe o comando usado em cada verificação.
 ```
 
-Output esperado:
+Exemplo do formato de saída, com dados fictícios:
 
 ```
-Auditoria de Seguranca - 2026-04-06
+CRÍTICO
+- sg-0abc123: permite 0.0.0.0/0 na porta 22 (SSH)
+- sg-0def456: permite 0.0.0.0/0 na porta 3306 (MySQL)
 
-CRITICO:
-- sg-0abc123: Permite 0.0.0.0/0 na porta 22 (SSH)
-- bucket-logs-prod: Sem criptografia server-side
-- i-0xyz789: Usando IMDSv1 (vulneravel a SSRF)
+ALTO
+- i-0aaa111: aceita IMDSv1
+- user-deploy: access key com 180 dias
 
-ALTO:
-- user-deploy: Access key com 180 dias sem rotacao
-- sg-0def456: Permite 0.0.0.0/0 na porta 3306 (MySQL)
-
-MEDIO:
-- bucket-assets: Sem versionamento habilitado
-- 3 instancias sem tags de Owner
-
-Recomendacoes:
-1. Restringir sg-0abc123 para IPs especificos ou usar SSM
-2. Habilitar SSE-S3 no bucket-logs-prod
-3. Migrar instancias para IMDSv2 com HttpTokens=required
-4. Rotacionar access key do user-deploy
+Recomendações
+1. Trocar o acesso SSH por Session Manager
+2. Restringir a porta 3306 ao security group da aplicação
+3. Exigir IMDSv2 com HttpTokens=required
+4. Substituir a access key por uma role
 ```
 
-### Cenario 5: Documentacao de Arquitetura
+Essa auditoria é boa para uma investigação pontual. Para verificação contínua, use uma ferramenta própria, como o [Prowler](https://thiagoalexandria.com.br/descomplicando-a-seguranca-na-nuvem-com-prowler/).
+
+### Cenário 5: Documentação de arquitetura
 
 Prompt para o Kiro:
 
 ```
 Analise a infraestrutura do projeto "ecommerce" e gere:
-1. Diagrama de arquitetura
-2. Documentacao em markdown
-3. Lista de dependencias entre servicos
+1. Diagrama de arquitetura em Mermaid
+2. Documentação em markdown
+3. Lista de dependências entre serviços
 ```
 
-O Kiro vai usar o aws-api para listar recursos, aws-diagram para gerar o diagrama e criar a documentacao.
+O Mermaid é texto, então o diagrama fica versionado no Git junto com o código, e o GitHub o desenha direto no README.
 
-## Agents para Automacao
+## Agents para automação
 
-Agents sao configuracoes que permitem ao Kiro executar tarefas especificas de forma mais direcionada. Voce pode criar agents customizados em `.kiro/agents/`.
+Agents são configurações que permitem ao Kiro executar tarefas específicas de forma mais direcionada. Você cria os seus em `.kiro/agents/`, em Markdown ou JSON. No Markdown, o cabeçalho define ferramentas e recursos, e o corpo é a instrução do agent.
 
-### Agent de Auditoria EKS
+### Agent de auditoria EKS
 
-Um caso de uso poderoso e criar um agent especializado em auditoria de acoes no EKS. Esse agent combina analise de CloudTrail (acoes na API AWS) com logs de audit do Kubernetes (acoes dentro do cluster) para responder a pergunta: quem fez o que e quando?
+Um caso de uso poderoso é criar um agent especializado em auditoria de ações no EKS. Ele combina o CloudTrail (ações na API da AWS) com os logs de audit do Kubernetes (ações dentro do cluster) para responder à pergunta: quem fez o quê e quando?
 
-Exemplo de agent para auditoria EKS (`.kiro/agents/eks-audit.md`):
+Para funcionar, o cluster precisa estar com o log de `audit` do control plane habilitado.
+
+Exemplo (`.kiro/agents/eks-audit.md`):
 
 ```markdown
-# EKS Audit Agent
+---
+name: eks-audit
+description: Investiga quem fez o quê em clusters EKS
+tools: ["read", "@aws-mcp"]
+includeMcpJson: true
+resources:
+  - file://.kiro/steering/**/*.md
+---
 
-## Role
-You are an EKS security auditor specialized in investigating actions 
-performed on Kubernetes clusters. You correlate AWS CloudTrail events 
-with Kubernetes audit logs to provide complete visibility of who did 
-what and when.
+You are an EKS security auditor specialized in investigating actions
+performed on Kubernetes clusters. You correlate AWS CloudTrail events
+with Kubernetes audit logs to show who did what and when.
+Never create, change or delete resources.
 
 ## Data Sources
 
 ### CloudTrail (AWS API Actions)
-- Cluster creation, deletion, updates
-- Node group modifications
-- IAM role assumptions
-- Access entries changes
-- Add-on installations
+- Filter by eventSource: eks.amazonaws.com
+- Cluster, node group, add-on and access entry changes
 
 ### CloudWatch Logs - Kubernetes Audit
 - Log group: /aws/eks/{cluster-name}/cluster
 - Log streams: kube-apiserver-audit-*
-- Contains all API server requests
 
 ## Investigation Process
 
@@ -493,292 +375,180 @@ what and when.
 2. Query CloudTrail for AWS-level actions on EKS resources
 3. Query Kubernetes audit logs for cluster-level actions
 4. Correlate user identities across both sources
-5. Build timeline of events
-6. Identify the actor (IAM user/role or K8s identity)
+5. Build a timeline of events
+6. Identify the actor, or say clearly that the logs do not prove it
 
-## Common Queries
+## Common Queries (CloudWatch Logs Insights)
 
-### CloudTrail - EKS Actions
-Filter by eventSource: eks.amazonaws.com
-
-### Kubernetes Audit - Pod Deletions
-fields @timestamp, user.username, objectRef.name, objectRef.namespace
-| filter verb = "delete" and objectRef.resource = "pods"
+### Deletions
+fields @timestamp, user.username, objectRef.resource, objectRef.name, objectRef.namespace
+| filter verb = "delete"
 | sort @timestamp desc
 
-### Kubernetes Audit - ConfigMap Changes
+### RBAC Changes
 fields @timestamp, user.username, objectRef.name, verb
-| filter objectRef.resource = "configmaps"
+| filter objectRef.resource in ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
 | filter verb in ["create", "update", "patch", "delete"]
 | sort @timestamp desc
 
-### Kubernetes Audit - RBAC Changes
-fields @timestamp, user.username, objectRef.name, verb
-| filter objectRef.resource in ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
-| sort @timestamp desc
-
-### Kubernetes Audit - Secret Access
+### Secret Access
 fields @timestamp, user.username, objectRef.name, objectRef.namespace, verb
 | filter objectRef.resource = "secrets"
 | sort @timestamp desc
 
 ## Identity Correlation
-
-### AWS to Kubernetes Identity Mapping
-- IAM User: appears as user.username in audit logs
-- IAM Role (via aws-auth): maps to K8s user/group
-- Pod Identity: appears with service account name
-- Access Entries: direct IAM to K8s principal mapping
+- IAM principals appear in user.username as mapped by access entries or aws-auth
+- Workloads appear as system:serviceaccount:{namespace}:{name}
 
 ## Output Format
-Always provide:
 1. Timeline of events with timestamps
-2. Actor identification (IAM and K8s identity)
-3. Actions performed
-4. Affected resources
-5. Recommendations if security issue detected
-
-## Tools to use
-- aws-api for CloudTrail queries
-- aws-api for CloudWatch Logs Insights queries
-- eks-mcp for cluster information if available
+2. Actor identification (IAM and Kubernetes identity)
+3. Actions performed and affected resources
+4. Recommendations if a security issue was detected
 ```
 
-Com esse agent, voce pode fazer perguntas como:
+Agents customizados não carregam os steering files sozinhos. É por isso que o exemplo aponta para eles em `resources`.
+
+Com esse agent, você pode fazer perguntas como:
 
 ```
-Quem deletou o deployment nginx-app no namespace production 
+Quem deletou o deployment nginx-app no namespace production
 ontem entre 14h e 16h?
 ```
 
 ```
-Liste todas as alteracoes de RBAC no cluster prod-eks 
-na ultima semana.
+Liste todas as alterações de RBAC no cluster prod-eks
+na última semana.
 ```
 
 ```
-Investigue quem acessou secrets no namespace payments 
-nos ultimos 3 dias.
+Investigue quem acessou secrets no namespace payments
+nos últimos 3 dias.
 ```
 
-O agent vai correlacionar automaticamente as identidades entre AWS e Kubernetes, construir uma timeline e identificar o responsavel pela acao.
+### Agent de troubleshooting
 
-### Agent de Troubleshooting
-
-Outro agent util e o de troubleshooting geral (`.kiro/agents/troubleshoot.md`):
+Outro agent útil é o de troubleshooting geral (`.kiro/agents/troubleshoot.md`):
 
 ```markdown
-# Troubleshooting Agent
+---
+name: troubleshoot
+description: Investiga incidentes de infraestrutura na AWS
+tools: ["read", "@aws-mcp"]
+includeMcpJson: true
+resources:
+  - file://.kiro/steering/**/*.md
+---
 
-## Role
 You are an infrastructure troubleshooting specialist.
-
-## Capabilities
-- Analyze CloudWatch logs and metrics
-- Check resource health and connectivity
-- Identify common issues and suggest fixes
 
 ## Process
 1. Gather information about the issue
-2. Check relevant logs and metrics
-3. Identify root cause
-4. Suggest remediation steps
-5. Verify fix if possible
-
-## Tools to use
-- aws-api for resource inspection
-- aws-docs for service limits and known issues
+2. Check relevant logs, metrics and recent changes
+3. Identify the root cause and show the evidence
+4. Suggest remediation steps and wait for approval
 ```
 
-## Documentacao de Projetos Terraform
+## Documentação de projetos Terraform
 
-Uma das tarefas mais negligenciadas em projetos de infraestrutura e a documentacao. O Kiro pode automatizar a geracao e manutencao de documentacao para seus projetos Terraform.
+Uma das tarefas mais negligenciadas em projetos de infraestrutura é a documentação. O Kiro pode gerar a primeira versão e ajudar a mantê-la.
 
-### Gerando Documentacao Automaticamente
+### Gerando a documentação
 
 Prompt para o Kiro:
 
 ```
-Analise o codigo Terraform neste diretorio e gere uma documentacao 
-completa em markdown incluindo:
-- Visao geral da arquitetura
+Analise o código Terraform neste diretório e gere um README.md com:
+- Visão geral da arquitetura
 - Recursos provisionados
-- Variaveis de entrada com descricoes
-- Outputs disponiveis
-- Dependencias entre modulos
-- Exemplos de uso
+- Variáveis de entrada com descrições
+- Outputs disponíveis
+- Dependências entre módulos
+- Exemplo de uso
 ```
 
-O Kiro vai analisar os arquivos `.tf`, extrair informacoes de variables, outputs, resources e gerar um README.md estruturado.
+Para as tabelas de variáveis e outputs, o [terraform-docs](https://thiagoalexandria.com.br/como-automatizar-a-geracao-de-documentacoes-com-terraform/) é mais confiável, porque lê direto do código. Deixe com o Kiro o que exige interpretação: visão geral, decisões e dependências.
 
-Output esperado:
+Para projetos legados com muitos módulos, peça um catálogo:
 
-```markdown
-# Infraestrutura API Gateway
-
-## Visao Geral
-Este modulo provisiona a infraestrutura completa para a API Gateway,
-incluindo VPC, subnets, ALB, ECS Fargate e RDS PostgreSQL.
-
-## Arquitetura
-- VPC com 3 AZs (subnets publicas e privadas)
-- Application Load Balancer (internet-facing)
-- ECS Fargate com auto-scaling
-- RDS PostgreSQL Multi-AZ
-- Secrets Manager para credenciais
-
-## Recursos Provisionados
-| Recurso | Tipo | Descricao |
-|---------|------|-----------|
-| vpc | aws_vpc | VPC principal |
-| alb | aws_lb | Load balancer publico |
-| ecs_cluster | aws_ecs_cluster | Cluster ECS |
-| rds | aws_db_instance | Database PostgreSQL |
-
-## Variaveis
-
-| Nome | Tipo | Default | Descricao |
-|------|------|---------|-----------|
-| environment | string | - | Ambiente (dev/staging/prod) |
-| vpc_cidr | string | 10.0.0.0/16 | CIDR block da VPC |
-| instance_count | number | 2 | Numero de tasks ECS |
-
-## Outputs
-
-| Nome | Descricao |
-|------|-----------|
-| alb_dns_name | DNS do load balancer |
-| rds_endpoint | Endpoint do RDS |
-| vpc_id | ID da VPC criada |
-
-## Uso
-
-\```hcl
-module "api_gateway" {
-  source = "./modules/api-gateway"
-
-  environment    = "prod"
-  vpc_cidr       = "10.0.0.0/16"
-  instance_count = 3
-}
-\```
+```
+Analise todos os módulos Terraform em ./modules e gere um
+catálogo com nome, propósito, inputs, outputs e dependências de cada um.
 ```
 
-### Steering para Padronizacao de Documentacao
+### Steering para a documentação
 
-Crie um steering file para garantir que a documentacao siga seus padroes (`.kiro/steering/terraform-docs.md`):
+Este steering só é carregado quando o Kiro trabalha com arquivos Terraform (`.kiro/steering/terraform-docs.md`):
 
 ```markdown
+---
+inclusion: fileMatch
+fileMatchPattern: "**/*.tf"
+---
+
 # Terraform Documentation Standards
 
-## README Structure
-Every Terraform module must have a README.md with:
+Every module must have a README.md with:
 1. Module description (what it does)
-2. Architecture diagram or description
-3. Requirements (provider versions, dependencies)
-4. Variables table with types, defaults, and descriptions
-5. Outputs table
-6. Usage example
-7. Notes and considerations
+2. Requirements (provider versions, dependencies)
+3. Variables and outputs tables
+4. Usage example
 
-## Variable Documentation
-All variables must have:
-- description: Clear explanation of purpose
-- type: Explicit type definition
-- default: When applicable
-- validation: When applicable
-
-## Output Documentation
-All outputs must have:
-- description: What the output represents
-- When to use it
-
-## Code Comments
-- Complex logic must have inline comments
-- Locals should explain transformations
-- Data sources should explain why they're needed
+All variables must have description and type.
+Complex locals must have a comment explaining the transformation.
 ```
 
-### Hook para Manter Documentacao Atualizada
+## Hooks para automação
 
-Configure um hook para lembrar de atualizar a documentacao quando arquivos Terraform mudam:
+Hooks executam ações em resposta a eventos. Eles ficam em `.kiro/hooks/`, em arquivos JSON. Este exemplo formata os arquivos Terraform e lembra o agent de revisar a documentação (`.kiro/hooks/terraform.json`):
 
 ```json
 {
-  "name": "Terraform Docs Reminder",
-  "version": "1.0.0",
-  "when": {
-    "type": "fileEdited",
-    "patterns": ["*.tf"]
-  },
-  "then": {
-    "type": "askAgent",
-    "prompt": "Arquivo Terraform modificado. Verifique se o README.md precisa ser atualizado com as mudancas."
-  }
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Terraform fmt",
+      "trigger": "PostFileSave",
+      "matcher": "\\.tf$",
+      "action": {
+        "type": "command",
+        "command": "terraform fmt -recursive"
+      },
+      "timeout": 60
+    },
+    {
+      "name": "Terraform docs reminder",
+      "trigger": "PostFileSave",
+      "matcher": "variables\\.tf$|outputs\\.tf$",
+      "action": {
+        "type": "agent",
+        "prompt": "Variáveis ou outputs mudaram. Verifique se o README.md precisa ser atualizado."
+      }
+    }
+  ]
 }
 ```
 
-### Documentacao de Modulos Existentes
+O `PostFileSave` dispara quando o agent salva o arquivo, e não quando você salva pelo editor. Para garantir a validação antes de um commit, use também um hook do Git ou o pipeline.
 
-Para projetos legados sem documentacao, voce pode pedir ao Kiro:
+## Boas práticas
 
-```
-Analise todos os modulos Terraform em ./modules e gere um 
-catalogo de modulos com:
-- Nome e proposito de cada modulo
-- Inputs e outputs
-- Exemplos de uso
-- Dependencias entre modulos
-```
+1. **Comece em modo leitura**: Mantenha `--read-only` e libere escrita só nos fluxos que precisam.
 
-O Kiro vai criar um documento consolidado que serve como catalogo interno de modulos reutilizaveis.
+2. **Limite pelo IAM**: O Kiro age com as suas credenciais. Use um perfil com permissões mínimas, separado do seu acesso de administrador.
 
-### Gerando Diagramas da Infraestrutura
+3. **Habilite só os servidores que usa**: Menos ferramentas significa menos ruído e respostas melhores.
 
-Combine com o aws-diagram MCP Server:
+4. **Crie agents especializados**: Em vez de um agent genérico, foque em tarefas como troubleshooting ou auditoria.
 
-```
-Analise o codigo Terraform e gere um diagrama de arquitetura 
-mostrando os recursos e suas conexoes.
-```
+5. **Cuidado com aprovação automática**: Não aprove de antemão comandos que alteram recursos, principalmente em produção.
 
-O Kiro vai interpretar os resources, identificar relacionamentos (security groups, subnets, etc.) e gerar um diagrama visual.
+6. **Revise antes de aplicar**: Trate o código gerado como o de qualquer colega, com pull request e `terraform plan`.
 
-## Hooks para Automacao
+## Conclusão
 
-Hooks permitem executar acoes automaticamente em resposta a eventos. Exemplo de hook para validar Terraform antes de commits:
+O Kiro com MCP Servers muda a forma como times de infraestrutura trabalham. Em vez de alternar entre terminal, console AWS, documentação e planilhas de custo, você reúne boa parte disso em uma conversa.
 
-```json
-{
-  "name": "Terraform Validate",
-  "version": "1.0.0",
-  "when": {
-    "type": "fileEdited",
-    "patterns": ["*.tf"]
-  },
-  "then": {
-    "type": "runCommand",
-    "command": "terraform validate"
-  }
-}
-```
+O ganho maior vem da combinação: os MCP Servers dão acesso, o Steering dá padrão, os Agents dão foco e os Hooks dão consistência. O julgamento continua sendo seu.
 
-## Boas Praticas
-
-1. Organize MCP Servers por funcao: Nao habilite todos os servidores se nao precisar. Isso melhora performance e reduz ruido.
-
-2. Use Steering para padroes: Documente seus padroes em steering files. O Kiro vai segui-los automaticamente.
-
-3. Crie Agents especializados: Em vez de um agent generico, crie agents focados em tarefas especificas como troubleshooting, provisionamento ou auditoria.
-
-4. Aproveite autoApprove com cuidado: Voce pode configurar comandos que nao precisam de aprovacao, mas use com cautela em ambientes de producao.
-
-5. Combine MCP Servers: Os cenarios mais poderosos combinam multiplos servidores. Por exemplo, usar aws-api para listar recursos, terraform para gerar codigo e aws-pricing para estimar custos.
-
-## Conclusao
-
-O Kiro com MCP Servers transforma a forma como times de infraestrutura trabalham. Em vez de alternar entre terminal, console AWS, documentacao e planilhas de custo, voce tem tudo integrado em uma interface conversacional.
-
-Os cenarios que mostramos sao apenas o comeco. A combinacao de MCP Servers, Steering e Agents permite criar fluxos de trabalho customizados para qualquer operacao de infraestrutura.
-
-O proximo passo e experimentar. Configure os MCP Servers, crie seus steering files e comece a explorar o que o Kiro pode fazer pelo seu time.
+Para começar, configure o AWS MCP Server em modo leitura e peça a auditoria do cenário 4 em uma conta de desenvolvimento. É um teste seguro e costuma render as primeiras correções.
