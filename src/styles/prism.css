@@ -1,0 +1,109 @@
+/* Blocos de código: escuros nos dois temas */
+.gatsby-highlight {
+  position: relative;
+  border: 1px solid #33434f;
+  border-radius: 8px;
+  background: #0f1822;
+}
+.gatsby-highlight pre {
+  margin: 0;
+  padding: 16px 104px 16px 20px;
+  overflow-x: auto;
+  color: #dbe5ec;
+  font-family: var(--font-code);
+  font-size: 15px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+.gatsby-highlight code {
+  font-family: inherit;
+  white-space: pre;
+}
+.copy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #0f1822;
+  color: #5bb8f5;
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+:not(pre) > code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--title);
+  font-family: var(--font-code);
+  font-size: 0.88em;
+}
+blockquote :not(pre) > code {
+  background: var(--bg);
+}
+
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: #8fa3b1;
+}
+.token.punctuation {
+  color: #b4c3cd;
+}
+.token.property,
+.token.key,
+.token.atrule,
+.token.attr-name,
+.token.tag,
+.token.selector {
+  color: #7cc7f7;
+}
+.token.string,
+.token.attr-value,
+.token.char,
+.token.inserted {
+  color: #a5dba0;
+}
+.token.number,
+.token.boolean,
+.token.constant {
+  color: #ffb84d;
+}
+.token.keyword,
+.token.important {
+  color: #c3b3ff;
+}
+.token.function,
+.token.builtin,
+.token.class-name {
+  color: #f2d27a;
+}
+.token.variable,
+.token.parameter {
+  color: #ff9eb5;
+}
+.token.operator,
+.token.entity,
+.token.url {
+  color: #dbe5ec;
+}
+.token.deleted {
+  color: #ff8f8f;
+}
+.token.bold {
+  font-weight: 700;
+}
+.token.italic {
+  font-style: italic;
+}
+
+@media (max-width: 720px) {
+  .gatsby-highlight pre {
+    padding: 14px 92px 14px 16px;
+    font-size: 14px;
+  }
+}

@@ -1,6 +1,6 @@
 ---
 image: /assets/img/AWS.png
-title: Acessando uma EC2 atraves do SSM
+title: Acessando uma EC2 através do SSM
 description: O Session Manager permite que você estabeleça conexões seguras para
   as instâncias EC2
 date: 2021-11-20

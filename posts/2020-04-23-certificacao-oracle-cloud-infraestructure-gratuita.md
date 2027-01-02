@@ -1,6 +1,6 @@
 ---
 image: /assets/img/Oracle.png
-title: Certificação Oracle Cloud Infraestructure gratuita
+title: Certificação Oracle Cloud Infrastructure gratuita
 description: >-
   Recentemente a Oracle disponibilizou gratuitamente uma serie de certificações
   para Oracle Cloud Infraestructure que estão disponíveis até 15 de Maio.

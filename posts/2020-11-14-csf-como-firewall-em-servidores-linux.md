@@ -1,6 +1,6 @@
 ---
 image: /assets/img/bash.png
-title: CSF como firewall em servidores linux
+title: CSF como firewall em servidores Linux
 description: >-
   O CSF é um um firewall SPI (Stateful Packet Inspection), login/detecção de
   intrusão e aplicativo de segurança para servidores Linux.

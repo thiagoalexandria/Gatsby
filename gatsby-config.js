@@ -2,131 +2,144 @@ require("dotenv").config()
 
 const queries = require("./src/utils/algolia_queries")
 
+const siteUrl = "https://thiagoalexandria.com.br"
+
+// O índice do Algolia é único (produção). Só o deploy de produção do Netlify
+// pode gravar nele: build local, deploy preview e branch deploy ficam de fora.
+const shouldIndex =
+  process.env.CONTEXT === "production" && Boolean(process.env.ALGOLIA_ADMIN_KEY)
+
 module.exports = {
+  jsxRuntime: "automatic",
   siteMetadata: {
-    title: `Thiago Alexandria`,
-    position: `DevOps Engineer`,
-    description: `A blog about Windows and linux administration and all cool stuff from sysads land.`,
-    author: `@thiagoalexandria`,
-    siteUrl: `https://thiagoalexandria.com.br`
-  },
-  flags: {
-    // Enable faster image processing
-    FAST_DEV: true,
-    // Preserve file download cache between builds
-    PRESERVE_FILE_DOWNLOAD_CACHE: true,
-    // Reduce bundle size
-    DEV_SSR: false,
+    title: "Thiago Alexandria",
+    description:
+      "Artigos em português sobre AWS, Kubernetes, Terraform, Linux e DevOps, com comandos e exemplos para você testar.",
+    author: "@thiagoalexandria",
+    siteUrl,
   },
   plugins: [
-    `gatsby-plugin-transition-link`,
-    `gatsby-plugin-styled-components`,
-    `gatsby-plugin-react-helmet`,
-    // needs to be the first to work with gatsby-remark-images
+    // Precisa vir antes do gatsby-remark-images
     {
-      resolve: `gatsby-source-filesystem`,
+      resolve: "gatsby-source-filesystem",
+      options: { name: "uploads", path: `${__dirname}/static/assets/img` },
+    },
+    {
+      resolve: "gatsby-source-filesystem",
+      options: { name: "posts", path: `${__dirname}/posts` },
+    },
+    {
+      resolve: "gatsby-plugin-google-gtag",
       options: {
-        name: `uploads`,
-        path: `${__dirname}/static/assets/img`,
+        trackingIds: ["G-880TTRV9WE"],
+        pluginConfig: { head: true },
       },
     },
     {
-      resolve: `gatsby-source-filesystem`,
-      options: {
-        name: `posts`,
-        path: `${__dirname}/posts`,
-      },
-    },
-    {
-      resolve: `gatsby-plugin-google-gtag`,
-      options: {
-        // You can add multiple tracking ids and a pageview event will be fired for all of them.
-        trackingIds: [
-          "G-880TTRV9WE", // Google Analytics / GA
-        ],
-        pluginConfig: {
-          // Puts tracking script in the head instead of the body
-          head: true
-        }, 
-      },
-    },
-    {
-      resolve: `gatsby-transformer-remark`,
+      resolve: "gatsby-transformer-remark",
       options: {
         plugins: [
           {
             resolve: "gatsby-remark-relative-images",
-            options: {
-              name: "uploads",
-            },
+            options: { name: "uploads" },
           },
           {
             resolve: "gatsby-remark-images",
             options: {
-              maxWidth: 800,
+              maxWidth: 760,
               linkImagesToOriginal: false,
-              quality: 65,
-              withWebp: false,
+              quality: 75,
+              withWebp: true,
               loading: "lazy",
               disableBgImageOnAlpha: true,
               backgroundColor: "transparent",
-              tracedSVG: false,
             },
           },
-          `gatsby-remark-lazy-load`,
-          `gatsby-remark-prismjs`,
+          // Precisa vir antes do gatsby-remark-prismjs
+          {
+            resolve: "gatsby-remark-autolink-headers",
+            options: { icon: false },
+          },
+          {
+            resolve: "gatsby-remark-prismjs",
+            options: { aliases: { terraform: "hcl", Dockerfile: "docker" } },
+          },
         ],
       },
     },
-    `gatsby-plugin-image`,
+    "gatsby-plugin-image",
+    "gatsby-plugin-sharp",
+    "gatsby-transformer-sharp",
+    ...(shouldIndex
+      ? [
+          {
+            resolve: "gatsby-plugin-algolia-search",
+            options: {
+              appId: process.env.GATSBY_ALGOLIA_APP_ID,
+              apiKey: process.env.ALGOLIA_ADMIN_KEY,
+              indexName: process.env.GATSBY_ALGOLIA_INDEX_NAME,
+              queries,
+              chunkSize: 10000,
+              enablePartialUpdates: true,
+              // Sem isto o plugin compara "modified", que não existe nos
+              // registros, e nunca atualiza um post que já foi indexado.
+              matchFields: [
+                "title",
+                "description",
+                "category",
+                "date",
+                "timeToRead",
+                "excerpt",
+              ],
+            },
+          },
+        ]
+      : []),
     {
-      resolve: `gatsby-transformer-sharp`,
+      resolve: "gatsby-plugin-feed",
       options: {
-        // Optimize image processing
-        checkSupportedExtensions: false,
+        query: `{ site { siteMetadata { title description siteUrl site_url: siteUrl } } }`,
+        feeds: [
+          {
+            title: "Thiago Alexandria",
+            output: "/rss.xml",
+            query: `{
+              allMarkdownRemark(sort: { frontmatter: { date: DESC } }, limit: 30) {
+                nodes {
+                  fields { slug }
+                  frontmatter { title description date }
+                }
+              }
+            }`,
+            serialize: ({ query: { site, allMarkdownRemark } }) =>
+              allMarkdownRemark.nodes.map(({ fields, frontmatter }) => {
+                const url = encodeURI(site.siteMetadata.siteUrl + fields.slug)
+                return {
+                  title: frontmatter.title.trim(),
+                  description: frontmatter.description,
+                  date: frontmatter.date,
+                  url,
+                  guid: url,
+                }
+              }),
+          },
+        ],
       },
     },
+    "gatsby-plugin-sitemap",
     {
-      resolve: `gatsby-plugin-sharp`,
+      resolve: "gatsby-plugin-manifest",
       options: {
-        defaults: {
-          formats: [`auto`],
-          placeholder: `none`,
-          quality: 65,
-          breakpoints: [750, 1080],
-          backgroundColor: `transparent`,
-        },
-        failOnError: false,
-        stripMetadata: true,
-        defaultQuality: 65,
+        name: "Thiago Alexandria",
+        short_name: "Thiago",
+        lang: "pt-BR",
+        start_url: "/",
+        background_color: "#16202c",
+        theme_color: "#16202c",
+        display: "minimal-ui",
+        icon: "static/assets/img/0.jpg",
+        crossOrigin: "anonymous",
       },
     },
-    {
-      resolve: `gatsby-plugin-algolia-search`,
-      options: {
-        appId: process.env.GATSBY_ALGOLIA_APP_ID,
-        apiKey: process.env.ALGOLIA_ADMIN_KEY,
-        indexName: process.env.GATSBY_ALGOLIA_INDEX_NAME,
-        queries,
-        chunkSize: 10000, // default: 1000
-        enablePartialUpdates: true,
-      },
-    },
-    {
-      resolve: `gatsby-plugin-manifest`,
-      options: {
-        name: `gatsby-starter-default`,
-        short_name: `starter`,
-        start_url: `/`,
-        background_color: `#663399`,
-        theme_color: `#663399`,
-        display: `minimal-ui`,
-        icon: `static/assets/img/YEhG5Dx.jpg`, // This path is relative to the root of the site.
-        crossOrigin: `anonymous`,
-      },
-    },
-    // this (optional) plugin enables Progressive Web App + Offline functionality
-    // To learn more, visit: https://gatsby.dev/offline
-    `gatsby-plugin-offline`,
   ],
 }

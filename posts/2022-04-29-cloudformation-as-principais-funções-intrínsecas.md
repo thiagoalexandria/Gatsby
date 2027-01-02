@@ -1,6 +1,6 @@
 ---
 image: /assets/img/AWS.png
-title: "Cloudformation as principais funções intrínsecas "
+title: "Cloudformation as principais funções intrínsecas"
 description: "O Cloudformation possui uma variedade de funções intrínsecas para
   lhe auxiliar durante o seu desenvolvimento, são funções para conversão,
   referenciação e entre outras, facilitando a atribuição de valores às

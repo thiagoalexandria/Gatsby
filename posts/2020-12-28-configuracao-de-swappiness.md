@@ -1,6 +1,6 @@
 ---
 image: /assets/img/bash.png
-title: Configuracao de Swappiness
+title: Configuração de Swappiness
 description: A memória Swap do sistema operacional vai muito além de um refúgio
   do sistemas para momentos de sobrecarga da memória RAM.
 date: 2020-12-28

@@ -1,6 +1,6 @@
 ---
 image: /assets/img/AWS.png
-title: Descomplicando a Seguranca na Nuvem com Prowler
+title: Descomplicando a Segurança na Nuvem com Prowler
 description: "Segurança em ambientes cloud não é mais opcional, é prioridade. E
   se você trabalha com AWS, provavelmente já ouviu falar em CIS, PCI-DSS, ISO
   27001, SOC2 e outras sopas de letrinhas que exigem atenção especial. "

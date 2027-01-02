@@ -1,6 +1,6 @@
 ---
 image: /assets/img/bash.png
-title: Ferramentas para o dia dia
+title: Ferramentas para o dia a dia
 description: Além das tecnologias temos algumas ferramentas que podemos utilizar
   para otimizar o nosso trabalho.
 date: 2021-05-06

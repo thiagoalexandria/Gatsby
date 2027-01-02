@@ -16,13 +16,14 @@ const postQuery = `{
           date(locale: "pt-br", formatString: "DD [de] MMMM [de] YYYY")
           description
         }
+        timeToRead
         excerpt(pruneLength: 5000)
       }
     }
   }
 }`
 
-const flatten = arr =>
+const flatten = (arr) =>
   arr.map(({ node: { frontmatter, ...rest } }) => ({
     ...frontmatter,
     date_timestamp: parseInt(
