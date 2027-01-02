@@ -637,4 +637,12 @@ main:focus {
   .header .button-small {
     padding: 0 8px;
   }
+  .header {
+    gap: 4px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+  .header__actions {
+    gap: 0;
+  }
 }
