@@ -1,6 +1,6 @@
 ---
 image: /assets/img/AWS.png
-title: AWS Network Security na Pratica
+title: AWS Network Security na Prática
 description: Em ambientes na AWS, a exposição indevida de serviços acontece mais
   rápido do que muitos imaginam. Um Security Group mal configurado, uma porta
   aberta para 0.0.0.0/0 ou a ausência de monitoramento de tráfego pode ser
@@ -52,7 +52,7 @@ Neste artigo, você vai aprender:
 * Quando usar cada camada de proteção e como elas se complementam
 * Implementação prática com Terraform de uma arquitetura multi-camadas
 * Como monitorar e validar a efetividade das suas regras de segurança
-* Casos reais de uso e armadilhas comuns
+* Casos de uso e armadilhas comuns
 
 No final, você terá uma arquitetura de referência que pode adaptar para seus próprios ambientes.
 
@@ -62,14 +62,14 @@ Defesa em profundidade (Defense in Depth) é o princípio de criar múltiplas ca
 
 ### As quatro camadas de proteção
 
-1. **Security Groups (Camada 4 - Stateful)**
+1. **Security Groups (Camadas 3 e 4 - Stateful)**
    * Firewall de instância, opera no nível de ENI
    * Stateful: retorno automático de conexões estabelecidas
    * Permite apenas regras de permissão (allow)
    * Ideal para controle granular por recurso
 
-2. **Network ACLs (Camada 4 - Stateless)**
-   * Firewall de subnet, primeira linha de defesa
+2. **Network ACLs (Camadas 3 e 4 - Stateless)**
+   * Firewall de subnet, avaliado antes do Security Group na entrada
    * Stateless: requer regras explícitas de entrada e saída
    * Suporta regras de negação (deny)
    * Ideal para bloqueios amplos e proteção de subnet
@@ -92,22 +92,28 @@ Defesa em profundidade (Defense in Depth) é o princípio de criar múltiplas ca
 | Cenário | Security Group | NACL | WAF | Network Firewall |
 |---------|---------------|------|-----|------------------|
 | Controlar acesso entre microsserviços | ✅ | ❌ | ❌ | ❌ |
-| Bloquear IPs maliciosos conhecidos | ⚠️ | ✅ | ✅ | ✅ |
+| Bloquear IPs maliciosos conhecidos | ❌ | ✅ | ✅ | ✅ |
 | Proteger contra SQL Injection | ❌ | ❌ | ✅ | ❌ |
 | Filtrar tráfego de saída por domínio | ❌ | ❌ | ❌ | ✅ |
-| Inspeção de tráfego criptografado (TLS) | ❌ | ❌ | ❌ | ✅ |
+| Inspeção de tráfego criptografado (TLS) | ❌ | ❌ | ✅ | ⚠️ |
 | Proteção DDoS camada 7 | ❌ | ❌ | ✅ | ❌ |
 | Controle de portas por subnet | ⚠️ | ✅ | ❌ | ✅ |
+
+Duas observações sobre a tabela:
+
+* Security Groups só têm regras de permissão, então não servem para bloquear um IP específico.
+* O WAF enxerga o conteúdo HTTPS porque o ALB encerra o TLS antes da inspeção. O Network Firewall só vê o conteúdo se você configurar a inspeção de TLS, que é cobrada à parte. Sem ela, ele ainda filtra por domínio usando o SNI.
 
 ## Arquitetura de referência
 
 Vamos construir uma arquitetura completa com todas as camadas de segurança. O cenário:
 
-* VPC com subnets públicas e privadas
 * Application Load Balancer na subnet pública
 * Aplicação web em EC2 na subnet privada
-* Banco de dados RDS em subnet isolada
-* NAT Gateway para saída controlada
+* Banco de dados RDS em subnet isolada, sem rota para a internet
+* Network Firewall e NAT Gateway em subnets próprias, para controlar a saída
+
+O foco aqui é a rede. As instâncias EC2, o target group, os listeners do ALB e o RDS ficam fora do código.
 
 
 ### Diagrama da arquitetura
@@ -140,7 +146,7 @@ Internet
 [RDS - Subnet Isolada]
 
 Saída para Internet:
-[EC2] → [NAT Gateway] → [Network Firewall] → [Internet Gateway]
+[EC2] → [Network Firewall] → [NAT Gateway] → [Internet Gateway]
 ```
 
 ## Hands-on: Implementando a arquitetura
@@ -148,8 +154,10 @@ Saída para Internet:
 ### Pré-requisitos
 
 * Conta AWS com permissões administrativas
-* Terraform instalado (versão 1.0+)
+* Terraform 1.5 ou superior, com o provider AWS 6.x
 * AWS CLI configurado
+
+**Atenção ao custo**: o Network Firewall cobra por hora, mesmo sem tráfego. Se for só um laboratório, rode `terraform destroy` ao terminar. Os valores estão no fim do artigo.
 
 
 ### 1. Estrutura base da VPC
@@ -157,6 +165,15 @@ Saída para Internet:
 **Arquivo `vpc.tf`**:
 
 ```terraform
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
 provider "aws" {
   region = "us-east-1"
 }
@@ -211,13 +228,198 @@ resource "aws_subnet" "isolated" {
   }
 }
 
+# Subnets do Network Firewall
+resource "aws_subnet" "firewall" {
+  count             = 2
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = "10.0.${count.index + 30}.0/24"
+  availability_zone = data.aws_availability_zones.available.names[count.index]
+
+  tags = {
+    Name = "firewall-subnet-${count.index + 1}"
+    Tier = "firewall"
+  }
+}
+
+# Subnets do NAT Gateway
+resource "aws_subnet" "nat" {
+  count             = 2
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = "10.0.${count.index + 40}.0/24"
+  availability_zone = data.aws_availability_zones.available.names[count.index]
+
+  tags = {
+    Name = "nat-subnet-${count.index + 1}"
+    Tier = "nat"
+  }
+}
+
 data "aws_availability_zones" "available" {
   state = "available"
 }
 ```
 
+### 2. Roteamento
 
-### 2. Camada 1: Network ACLs
+É o roteamento que faz o tráfego passar pelo firewall. Sem as rotas abaixo, o Network Firewall existe, é cobrado e não inspeciona nada.
+
+O caminho de saída em cada zona de disponibilidade fica assim:
+
+| Subnet | Destino | Próximo salto |
+|--------|---------|---------------|
+| Pública (ALB) | `0.0.0.0/0` | Internet Gateway |
+| Privada (EC2) | `0.0.0.0/0` | Endpoint do firewall |
+| Firewall | `0.0.0.0/0` | NAT Gateway |
+| NAT | `0.0.0.0/0` | Internet Gateway |
+| NAT | CIDR da subnet privada | Endpoint do firewall |
+| Isolada (RDS) | nenhum | Só rota local |
+
+A última rota da subnet do NAT é a mais fácil de esquecer. Ela faz a resposta voltar pelo mesmo firewall. Como ele é stateful, precisa ver os dois lados da conexão. É também por isso que o NAT não divide a subnet com o ALB: essa rota desviaria para o firewall o tráfego do ALB para as instâncias, mas não a resposta.
+
+**Arquivo `routes.tf`**:
+
+```terraform
+resource "aws_internet_gateway" "main" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "secure-igw"
+  }
+}
+
+resource "aws_eip" "nat" {
+  count  = 2
+  domain = "vpc"
+}
+
+resource "aws_nat_gateway" "main" {
+  count         = 2
+  allocation_id = aws_eip.nat[count.index].id
+  subnet_id     = aws_subnet.nat[count.index].id
+
+  tags = {
+    Name = "nat-${count.index + 1}"
+  }
+
+  depends_on = [aws_internet_gateway.main]
+}
+
+# Endpoint do firewall em cada zona de disponibilidade
+locals {
+  firewall_endpoints = {
+    for state in aws_networkfirewall_firewall.main.firewall_status[0].sync_states :
+    state.availability_zone => state.attachment[0].endpoint_id
+  }
+}
+
+# Pública: sai direto pelo Internet Gateway
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.main.id
+  }
+
+  tags = {
+    Name = "public-rt"
+  }
+}
+
+resource "aws_route_table_association" "public" {
+  count          = 2
+  subnet_id      = aws_subnet.public[count.index].id
+  route_table_id = aws_route_table.public.id
+}
+
+# Privada: toda saída passa pelo firewall da mesma zona
+resource "aws_route_table" "private" {
+  count  = 2
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block      = "0.0.0.0/0"
+    vpc_endpoint_id = local.firewall_endpoints[aws_subnet.private[count.index].availability_zone]
+  }
+
+  tags = {
+    Name = "private-rt-${count.index + 1}"
+  }
+}
+
+resource "aws_route_table_association" "private" {
+  count          = 2
+  subnet_id      = aws_subnet.private[count.index].id
+  route_table_id = aws_route_table.private[count.index].id
+}
+
+# Firewall: o que foi liberado segue para o NAT
+resource "aws_route_table" "firewall" {
+  count  = 2
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.main[count.index].id
+  }
+
+  tags = {
+    Name = "firewall-rt-${count.index + 1}"
+  }
+}
+
+resource "aws_route_table_association" "firewall" {
+  count          = 2
+  subnet_id      = aws_subnet.firewall[count.index].id
+  route_table_id = aws_route_table.firewall[count.index].id
+}
+
+# NAT: sai pelo Internet Gateway e devolve a resposta pelo firewall
+resource "aws_route_table" "nat" {
+  count  = 2
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.main.id
+  }
+
+  route {
+    cidr_block      = aws_subnet.private[count.index].cidr_block
+    vpc_endpoint_id = local.firewall_endpoints[aws_subnet.nat[count.index].availability_zone]
+  }
+
+  tags = {
+    Name = "nat-rt-${count.index + 1}"
+  }
+}
+
+resource "aws_route_table_association" "nat" {
+  count          = 2
+  subnet_id      = aws_subnet.nat[count.index].id
+  route_table_id = aws_route_table.nat[count.index].id
+}
+
+# Isolada: sem rota para fora da VPC
+resource "aws_route_table" "isolated" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "isolated-rt"
+  }
+}
+
+resource "aws_route_table_association" "isolated" {
+  count          = 2
+  subnet_id      = aws_subnet.isolated[count.index].id
+  route_table_id = aws_route_table.isolated.id
+}
+```
+
+O `firewall_endpoints` só existe depois que o firewall da seção 6 é criado. O Terraform resolve essa ordem sozinho.
+
+
+### 3. Camada 1: Network ACLs
 
 **Arquivo `nacls.tf`**:
 
@@ -247,12 +449,12 @@ resource "aws_network_acl" "public" {
     to_port    = 443
   }
 
-  # Permite portas efêmeras (retorno de conexões)
+  # Permite portas efêmeras (respostas das instâncias ao ALB)
   ingress {
     protocol   = "tcp"
     rule_no    = 120
     action     = "allow"
-    cidr_block = "0.0.0.0/0"
+    cidr_block = "10.0.10.0/23" # Range das subnets privadas
     from_port  = 1024
     to_port    = 65535
   }
@@ -262,7 +464,7 @@ resource "aws_network_acl" "public" {
     protocol   = -1
     rule_no    = 50
     action     = "deny"
-    cidr_block = "192.0.2.0/24"  # IP de exemplo
+    cidr_block = "192.0.2.0/24" # IP de exemplo
     from_port  = 0
     to_port    = 0
   }
@@ -295,12 +497,23 @@ resource "aws_network_acl" "private" {
     protocol   = "tcp"
     rule_no    = 100
     action     = "allow"
-    cidr_block = "10.0.0.0/20"  # Range das subnets públicas
+    cidr_block = "10.0.0.0/23" # Range das subnets públicas
     from_port  = 8080
     to_port    = 8080
   }
 
-  # Permite portas efêmeras
+  # Nega a porta 8080 para as demais origens. Sem esta regra, a
+  # liberação das portas efêmeras abaixo também abriria a 8080.
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 105
+    action     = "deny"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 8080
+    to_port    = 8080
+  }
+
+  # Permite portas efêmeras (respostas da internet e do banco)
   ingress {
     protocol   = "tcp"
     rule_no    = 110
@@ -335,22 +548,12 @@ resource "aws_network_acl" "isolated" {
     protocol   = "tcp"
     rule_no    = 100
     action     = "allow"
-    cidr_block = "10.0.10.0/23"  # Range das subnets privadas
+    cidr_block = "10.0.10.0/23" # Range das subnets privadas
     from_port  = 3306
     to_port    = 3306
   }
 
-  # Permite portas efêmeras
-  ingress {
-    protocol   = "tcp"
-    rule_no    = 110
-    action     = "allow"
-    cidr_block = "10.0.10.0/23"
-    from_port  = 1024
-    to_port    = 65535
-  }
-
-  # Permite saída apenas para subnet privada
+  # Permite apenas a resposta para a subnet privada
   egress {
     protocol   = "tcp"
     rule_no    = 100
@@ -366,8 +569,10 @@ resource "aws_network_acl" "isolated" {
 }
 ```
 
+As subnets do firewall e do NAT continuam com a NACL padrão da VPC, que libera tudo. Quem filtra esse trecho é o próprio Network Firewall.
 
-### 3. Camada 2: Security Groups
+
+### 4. Camada 2: Security Groups
 
 **Arquivo `security_groups.tf`**:
 
@@ -464,11 +669,19 @@ resource "aws_security_group" "rds" {
 }
 ```
 
-### 4. Camada 3: AWS WAF
+### 5. Camada 3: AWS WAF
 
 **Arquivo `waf.tf`**:
 
 ```terraform
+# ALB que recebe o tráfego da internet
+resource "aws_lb" "main" {
+  name               = "secure-alb"
+  load_balancer_type = "application"
+  security_groups    = [aws_security_group.alb.id]
+  subnets            = aws_subnet.public[*].id
+}
+
 # Web ACL do WAF
 resource "aws_wafv2_web_acl" "main" {
   name  = "secure-web-acl"
@@ -478,7 +691,7 @@ resource "aws_wafv2_web_acl" "main" {
     allow {}
   }
 
-  # Regra 1: Rate limiting (proteção DDoS camada 7)
+  # Regra 1: Rate limiting (2000 requisições por IP em 5 minutos)
   rule {
     name     = "rate-limit-rule"
     priority = 1
@@ -523,10 +736,7 @@ resource "aws_wafv2_web_acl" "main" {
       sampled_requests_enabled   = true
     }
   }
-```
 
-
-```terraform
   # Regra 3: SQL Injection Protection
   rule {
     name     = "sql-injection-protection"
@@ -607,7 +817,9 @@ resource "aws_wafv2_web_acl_association" "alb" {
 ```
 
 
-### 5. Camada 4: AWS Network Firewall
+### 6. Camada 4: AWS Network Firewall
+
+A política abaixo trabalha por exceção: só passa o que foi liberado. Ela usa avaliação em ordem estrita (`STRICT_ORDER`), em que as regras são lidas por prioridade e o que não casar com nenhuma é descartado.
 
 **Arquivo `network_firewall.tf`**:
 
@@ -617,21 +829,30 @@ resource "aws_networkfirewall_firewall_policy" "main" {
   name = "secure-firewall-policy"
 
   firewall_policy {
-    # Stateless default actions
+    # Envia todo o tráfego para o motor stateful
     stateless_default_actions          = ["aws:forward_to_sfe"]
     stateless_fragment_default_actions = ["aws:forward_to_sfe"]
 
-    # Stateful rule group references
-    stateful_rule_group_reference {
-      resource_arn = aws_networkfirewall_rule_group.block_domains.arn
+    stateful_engine_options {
+      rule_order = "STRICT_ORDER"
     }
 
+    # O que não foi liberado é descartado e registrado
+    stateful_default_actions = [
+      "aws:drop_established",
+      "aws:alert_established"
+    ]
+
+    # 1º: assinaturas de ameaças mantidas pela AWS
     stateful_rule_group_reference {
+      priority     = 10
+      resource_arn = "arn:aws:network-firewall:us-east-1:aws-managed:stateful-rulegroup/ThreatSignaturesBotnetStrictOrder"
+    }
+
+    # 2º: domínios permitidos
+    stateful_rule_group_reference {
+      priority     = 20
       resource_arn = aws_networkfirewall_rule_group.allow_domains.arn
-    }
-
-    stateful_rule_group_reference {
-      resource_arn = aws_networkfirewall_rule_group.intrusion_detection.arn
     }
   }
 
@@ -640,41 +861,17 @@ resource "aws_networkfirewall_firewall_policy" "main" {
   }
 }
 
-# Rule Group: Bloqueio de domínios maliciosos
-resource "aws_networkfirewall_rule_group" "block_domains" {
-  capacity = 100
-  name     = "block-malicious-domains"
-  type     = "STATEFUL"
-
-  rule_group {
-    rules_source {
-      rules_source_list {
-        generated_rules_type = "DENYLIST"
-        target_types         = ["HTTP_HOST", "TLS_SNI"]
-        targets = [
-          ".malware-domain.com",
-          ".phishing-site.net",
-          ".cryptominer.org"
-        ]
-      }
-    }
-  }
-
-  tags = {
-    Name = "block-malicious-domains"
-  }
-}
-```
-
-
-```terraform
-# Rule Group: Whitelist de domínios permitidos
+# Rule Group: domínios permitidos
 resource "aws_networkfirewall_rule_group" "allow_domains" {
   capacity = 100
   name     = "allow-trusted-domains"
   type     = "STATEFUL"
 
   rule_group {
+    stateful_rule_options {
+      rule_order = "STRICT_ORDER"
+    }
+
     rules_source {
       rules_source_list {
         generated_rules_type = "ALLOWLIST"
@@ -693,62 +890,11 @@ resource "aws_networkfirewall_rule_group" "allow_domains" {
     Name = "allow-trusted-domains"
   }
 }
-
-# Rule Group: Detecção de intrusão (IDS)
-resource "aws_networkfirewall_rule_group" "intrusion_detection" {
-  capacity = 1000
-  name     = "intrusion-detection"
-  type     = "STATEFUL"
-
-  rule_group {
-    rules_source {
-      stateful_rule {
-        action = "ALERT"
-        header {
-          destination      = "ANY"
-          destination_port = "ANY"
-          direction        = "ANY"
-          protocol         = "TCP"
-          source           = "ANY"
-          source_port      = "ANY"
-        }
-        rule_option {
-          keyword  = "sid"
-          settings = ["1"]
-        }
-      }
-    }
-
-    rule_variables {
-      ip_sets {
-        key = "HOME_NET"
-        ip_set {
-          definition = ["10.0.0.0/16"]
-        }
-      }
-    }
-  }
-
-  tags = {
-    Name = "intrusion-detection"
-  }
-}
 ```
 
+O ponto no início do domínio inclui os subdomínios: `.github.com` libera `github.com` e `api.github.com`. Com uma lista de permitidos, não é preciso manter outra de bloqueados.
 
 ```terraform
-# Subnet para Network Firewall
-resource "aws_subnet" "firewall" {
-  count             = 2
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.${count.index + 30}.0/24"
-  availability_zone = data.aws_availability_zones.available.names[count.index]
-
-  tags = {
-    Name = "firewall-subnet-${count.index + 1}"
-  }
-}
-
 # Network Firewall
 resource "aws_networkfirewall_firewall" "main" {
   name                = "secure-network-firewall"
@@ -810,28 +956,6 @@ Segurança sem visibilidade é segurança cega. Vamos configurar VPC Flow Logs e
 **Arquivo `flow_logs.tf`**:
 
 ```terraform
-# S3 Bucket para Flow Logs
-resource "aws_s3_bucket" "flow_logs" {
-  bucket = "vpc-flow-logs-${data.aws_caller_identity.current.account_id}"
-
-  tags = {
-    Name = "vpc-flow-logs"
-  }
-}
-
-resource "aws_s3_bucket_lifecycle_configuration" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
-
-  rule {
-    id     = "delete-old-logs"
-    status = "Enabled"
-
-    expiration {
-      days = 90
-    }
-  }
-}
-
 # IAM Role para Flow Logs
 resource "aws_iam_role" "flow_logs" {
   name = "vpc-flow-logs-role"
@@ -892,8 +1016,6 @@ resource "aws_flow_log" "main" {
     Name = "vpc-flow-logs"
   }
 }
-
-data "aws_caller_identity" "current" {}
 ```
 
 ### Queries úteis para análise de logs
@@ -929,7 +1051,7 @@ fields @timestamp, srcAddr, dstPort
 
 ## Alertas e automação
 
-Configure alertas para eventos críticos de segurança.
+Configure alertas para eventos críticos de segurança. O alerta de mudanças em Security Groups depende de um trail ativo no CloudTrail.
 
 **Arquivo `alarms.tf`**:
 
@@ -947,6 +1069,23 @@ resource "aws_sns_topic_subscription" "security_email" {
   topic_arn = aws_sns_topic.security_alerts.arn
   protocol  = "email"
   endpoint  = "security-team@example.com"
+}
+
+# Permite que CloudWatch e EventBridge publiquem no tópico
+resource "aws_sns_topic_policy" "security_alerts" {
+  arn = aws_sns_topic.security_alerts.arn
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Service = ["cloudwatch.amazonaws.com", "events.amazonaws.com"]
+      }
+      Action   = "sns:Publish"
+      Resource = aws_sns_topic.security_alerts.arn
+    }]
+  })
 }
 
 # Métrica customizada: Conexões rejeitadas
@@ -983,7 +1122,7 @@ resource "aws_cloudwatch_metric_alarm" "high_rejected_connections" {
 
 
 ```terraform
-# Métrica customizada: Bloqueios do WAF
+# Alarme: Bloqueios do WAF
 resource "aws_cloudwatch_metric_alarm" "waf_blocked_requests" {
   alarm_name          = "waf-high-blocked-requests"
   comparison_operator = "GreaterThanThreshold"
@@ -997,7 +1136,7 @@ resource "aws_cloudwatch_metric_alarm" "waf_blocked_requests" {
   alarm_actions       = [aws_sns_topic.security_alerts.arn]
 
   dimensions = {
-    WebACL = aws_wafv2_web_acl.main.name
+    WebACL = aws_wafv2_web_acl.main.visibility_config[0].metric_name
     Region = "us-east-1"
     Rule   = "ALL"
   }
@@ -1040,95 +1179,96 @@ resource "aws_cloudwatch_event_target" "security_group_changes" {
 
 Depois de implementar, valide se tudo está funcionando corretamente.
 
+Os testes 1, 2 e 4 rodam de dentro de uma instância na subnet privada.
+
 ### 1. Teste de Security Groups
 
 ```bash
-# De dentro de uma instância EC2, tente acessar o RDS diretamente
-# Deve funcionar apenas se a instância estiver no security group correto
+# Com o Security Group da aplicação: deve conectar
+nc -zv -w 5 <rds-endpoint> 3306
 
-mysql -h <rds-endpoint> -u admin -p
-
-# Tente acessar de uma instância não autorizada
-# Deve falhar com timeout
+# Com outro Security Group: deve dar timeout
+nc -zv -w 5 <rds-endpoint> 3306
 ```
 
 ### 2. Teste de NACL
 
 ```bash
-# Tente acessar uma porta bloqueada pela NACL
-nc -zv <ip-privado> 22
+# A NACL da subnet isolada só libera a porta 3306
+nc -zv -w 5 <ip-do-rds> 22
 
-# Deve retornar "Connection refused" ou timeout
+# Deve dar timeout
 ```
+
+NACLs e Security Groups descartam o pacote sem responder. Por isso o sintoma é timeout, e não "Connection refused". Se aparecer "Connection refused", o pacote chegou ao destino e não havia serviço naquela porta.
 
 ### 3. Teste de WAF
 
+Rode apenas contra um ambiente seu:
+
 ```bash
-# Teste SQL Injection (deve ser bloqueado)
-curl -X POST https://seu-alb.com/api/users \
-  -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "' OR '1'='1"}'
+# SQL Injection: deve retornar 403
+curl -s -o /dev/null -w "%{http_code}\n" \
+  -G "https://app.example.com/produtos" \
+  --data-urlencode "id=1' OR '1'='1"
 
-# Teste rate limiting (envie muitas requisições)
-for i in {1..3000}; do
-  curl https://seu-alb.com/ &
-done
-
-# Após 2000 requisições, deve começar a retornar 403
+# Rate limiting: conta os códigos de resposta de 3000 requisições
+seq 3000 | xargs -P 20 -I{} \
+  curl -s -o /dev/null -w "%{http_code}\n" https://app.example.com/ \
+  | sort | uniq -c
 ```
+
+O bloqueio por volume não é imediato, porque o WAF avalia a contagem em intervalos. Se os 403 não aparecerem na primeira execução, repita em seguida.
 
 ### 4. Teste de Network Firewall
 
 ```bash
-# De dentro de uma instância, tente acessar um domínio bloqueado
-curl https://malware-domain.com
+# Domínio fora da lista: a conexão não se completa
+curl -m 10 https://example.com
 
-# Deve falhar ou retornar erro de DNS/conexão
-
-# Tente acessar um domínio permitido
-curl https://api.github.com
-
-# Deve funcionar normalmente
+# Domínio permitido: deve retornar 200
+curl -s -o /dev/null -w "%{http_code}\n" https://api.github.com
 ```
 
+Confira também o log group `/aws/networkfirewall/secure-firewall`. O domínio bloqueado deve aparecer lá. Se nada aparecer, o tráfego não está passando pelo firewall: revise as rotas da seção 2.
 
-## Casos de uso reais
+## Casos de uso
 
-### Caso 1: Bloqueio de ataque de força bruta
+### Caso 1: Ataque de força bruta
 
 **Problema**: Aplicação recebendo milhares de tentativas de login de IPs diferentes.
 
-**Solução em camadas**:
-1. **WAF**: Rate limiting por IP (2000 req/5min)
-2. **Security Group**: Limitar acesso apenas do ALB
-3. **NACL**: Bloquear ranges de IPs conhecidos por ataques
-4. **Network Firewall**: Detectar padrões de ataque distribuído
+**Como as camadas ajudam**:
+1. **WAF**: Rate limiting por IP, com um limite menor só para a rota de login
+2. **WAF**: Regras gerenciadas de reputação de IP
+3. **Security Group**: A aplicação só aceita conexões do ALB, então ninguém contorna o WAF
+4. **NACL**: Bloqueio emergencial de um range específico
 
-**Resultado**: 99% das tentativas bloqueadas antes de chegar à aplicação.
+**Limite**: se cada IP fizer poucas tentativas, o rate limiting por IP não pega. Combine com MFA e bloqueio por conta na própria aplicação.
 
 ### Caso 2: Prevenção de exfiltração de dados
 
-**Problema**: Instância comprometida tentando enviar dados para servidor externo.
+**Problema**: Instância comprometida tentando enviar dados para um servidor externo.
 
-**Solução em camadas**:
-1. **Network Firewall**: Whitelist de domínios permitidos
-2. **Security Group**: Egress restrito apenas para serviços necessários
-3. **VPC Flow Logs**: Detecção de conexões anômalas
-4. **CloudWatch Alarms**: Alerta em volume alto de saída
+**Como as camadas ajudam**:
+1. **Network Firewall**: Só os domínios permitidos passam
+2. **Security Group**: Saída restrita aos serviços necessários
+3. **VPC Flow Logs**: Registro das conexões para investigação
+4. **CloudWatch Alarms**: Alerta de volume anormal
 
-**Resultado**: Conexão bloqueada automaticamente, alerta enviado em tempo real.
+**Limite**: liberar `.amazonaws.com` libera também buckets S3 de outras contas. Para fechar essa porta, use um VPC Endpoint do S3 com uma política que só aceite os seus buckets.
 
 ### Caso 3: Proteção contra SQL Injection
 
 **Problema**: Aplicação web vulnerável a SQL Injection.
 
-**Solução em camadas**:
-1. **WAF**: Regras AWS Managed SQLi RuleSet
-2. **Security Group RDS**: Acesso apenas de instâncias específicas
-3. **NACL**: Subnet isolada para banco de dados
-4. **CloudWatch**: Monitoramento de queries suspeitas
+**Como as camadas ajudam**:
+1. **WAF**: Regras gerenciadas `AWSManagedRulesSQLiRuleSet`
+2. **Security Group do RDS**: Acesso apenas a partir da aplicação
+3. **Subnet isolada**: O banco não tem rota para a internet
+4. **Logs do WAF**: Mostram o que foi bloqueado e por qual regra
 
-**Resultado**: Tentativas de SQL Injection bloqueadas no WAF, banco nunca exposto.
+**Limite**: o WAF reduz o risco, mas não corrige a aplicação. Consultas parametrizadas continuam obrigatórias.
 
 
 ## Erros comuns e como evitar
@@ -1139,7 +1279,7 @@ curl https://api.github.com
 ```terraform
 ingress {
   from_port   = 0
-  to_port     = 65535
+  to_port     = 0
   protocol    = "-1"
   cidr_blocks = ["0.0.0.0/0"]
 }
@@ -1148,8 +1288,8 @@ ingress {
 **Correto**:
 ```terraform
 ingress {
-  from_port       = 443
-  to_port         = 443
+  from_port       = 8080
+  to_port         = 8080
   protocol        = "tcp"
   security_groups = [aws_security_group.alb.id]
 }
@@ -1159,7 +1299,7 @@ ingress {
 
 **Erro**: Bloquear portas efêmeras (1024-65535) na saída.
 
-**Correto**: Sempre permitir portas efêmeras para retorno de conexões:
+**Correto**: Permitir as portas efêmeras para o retorno das conexões. Na entrada, confira se essa faixa não libera junto a porta da sua aplicação, como vimos com a 8080:
 ```terraform
 egress {
   protocol   = "tcp"
@@ -1189,6 +1329,7 @@ rule {
       aggregate_key_type = "IP"
     }
   }
+  # visibility_config omitido para encurtar o exemplo
 }
 ```
 
@@ -1208,7 +1349,12 @@ resource "aws_cloudwatch_dashboard" "security" {
         type = "metric"
         properties = {
           metrics = [
-            ["AWS/WAFV2", "BlockedRequests"],
+            [
+              "AWS/WAFV2", "BlockedRequests",
+              "WebACL", aws_wafv2_web_acl.main.visibility_config[0].metric_name,
+              "Region", "us-east-1",
+              "Rule", "ALL"
+            ],
             ["VPC/Security", "RejectedConnectionCount"]
           ]
           period = 300
@@ -1247,26 +1393,34 @@ logging_configuration {
 ```
 
 
+### 6. Network Firewall sem rotas
+
+**Erro**: Criar o firewall e deixar a subnet privada apontando direto para o NAT Gateway.
+
+**Correto**: Apontar a rota padrão da subnet privada para o endpoint do firewall da mesma zona, e a rota de volta também, como na seção 2. Criar o firewall sozinho não muda o caminho do tráfego.
+
+
 ## Custos estimados
 
-Entenda o impacto financeiro de cada camada:
+Valores de lista em us-east-1, consultados em janeiro de 2027, para a arquitetura deste artigo com duas zonas de disponibilidade e 730 horas por mês:
 
-| Serviço | Custo mensal estimado | Observações |
-|---------|----------------------|-------------|
+| Serviço | Custo mensal | Como é cobrado |
+|---------|--------------|----------------|
 | Security Groups | Gratuito | Sem custo adicional |
 | Network ACLs | Gratuito | Sem custo adicional |
-| VPC Flow Logs | $10-50 | Depende do volume de tráfego |
-| AWS WAF | $5 + $1/milhão req | Base + regras + requisições |
-| Network Firewall | $395 + $0.065/GB | $0.395/hora + processamento |
-| CloudWatch Logs | $0.50/GB | Ingestão e armazenamento |
-| CloudWatch Alarms | $0.10/alarme | Primeiros 10 gratuitos |
+| Network Firewall | US$ 577 | US$ 0,395 por hora em cada um dos 2 endpoints, mais US$ 0,065 por GB |
+| NAT Gateway | Sem custo no trecho do firewall | As horas e os GB que também passam pelo firewall são isentos |
+| AWS WAF | US$ 7,30 | US$ 0,01 por hora por recurso protegido, mais US$ 0,60 por milhão de requisições |
+| Logs | Depende do volume | Ingestão e armazenamento no CloudWatch Logs |
 
-**Total estimado para ambiente médio**: $450-600/mês
+O valor do WAF já segue o modelo que vale a partir de 1º de fevereiro de 2027. Até 31 de janeiro, a cobrança é de US$ 5 por web ACL e US$ 1 por regra, o que dá US$ 9 com as quatro regras daqui, além das requisições.
 
-**Dica de economia**: 
-- Use VPC Flow Logs apenas em subnets críticas
-- Configure retenção adequada nos logs (30 dias é suficiente)
-- Network Firewall pode ser substituído por NAT Gateway + Security Groups em ambientes menores
+**Total fixo**: cerca de US$ 585 por mês, antes de tráfego, logs e ALB. Quase tudo é o Network Firewall. Confira os preços atuais do [Network Firewall](https://aws.amazon.com/network-firewall/pricing/) e do [WAF](https://aws.amazon.com/waf/pricing/) antes de decidir.
+
+**Dicas de economia**:
+- Em ambientes pequenos, NAT Gateway com Security Groups restritos pode bastar. Você perde o filtro por domínio e as assinaturas de ameaças.
+- Em ambientes com várias contas, centralize o firewall em uma VPC de inspeção em vez de criar um por VPC.
+- Ajuste a retenção dos logs. Para guardar por mais tempo, envie os Flow Logs para o S3.
 
 ## Checklist de implementação
 
@@ -1276,7 +1430,8 @@ Antes de ir para produção, valide:
 - [ ] NACLs têm regras de deny para IPs maliciosos conhecidos
 - [ ] WAF tem rate limiting configurado
 - [ ] WAF tem regras AWS Managed ativas
-- [ ] Network Firewall tem whitelist de domínios
+- [ ] Rotas de ida e de volta passam pelo Network Firewall
+- [ ] Network Firewall tem lista de domínios permitidos
 - [ ] VPC Flow Logs estão habilitados
 - [ ] CloudWatch Alarms estão configurados
 - [ ] SNS Topic para alertas está funcionando
@@ -1293,35 +1448,47 @@ Depois de implementar a arquitetura base, considere:
 
 ### 1. Automação de resposta a incidentes
 
-Use Lambda para responder automaticamente a eventos:
+Use Lambda para responder automaticamente a eventos. Esta função recebe o evento de mudança em Security Group e remove regras que abrem portas administrativas ou de banco para a internet:
 
 ```python
 import boto3
 
+PORTAS_SENSIVEIS = {22, 3306, 3389, 5432}
+
+
+def expoe_porta_sensivel(regra):
+    aberta = (
+        regra.get("CidrIpv4") == "0.0.0.0/0" or regra.get("CidrIpv6") == "::/0"
+    )
+    if regra["IsEgress"] or not aberta:
+        return False
+    if regra["IpProtocol"] == "-1":  # todas as portas
+        return True
+    return any(
+        regra["FromPort"] <= porta <= regra["ToPort"] for porta in PORTAS_SENSIVEIS
+    )
+
+
 def lambda_handler(event, context):
-    ec2 = boto3.client('ec2')
-    
-    # Detecta Security Group com 0.0.0.0/0
-    if '0.0.0.0/0' in event['detail']['requestParameters']:
-        sg_id = event['detail']['responseElements']['securityGroupId']
-        
-        # Remove a regra permissiva
+    ec2 = boto3.client("ec2")
+    sg_id = event["detail"]["requestParameters"]["groupId"]
+
+    regras = ec2.describe_security_group_rules(
+        Filters=[{"Name": "group-id", "Values": [sg_id]}]
+    )["SecurityGroupRules"]
+    remover = [
+        regra["SecurityGroupRuleId"] for regra in regras if expoe_porta_sensivel(regra)
+    ]
+
+    if remover:
         ec2.revoke_security_group_ingress(
-            GroupId=sg_id,
-            IpPermissions=[{
-                'IpProtocol': '-1',
-                'IpRanges': [{'CidrIp': '0.0.0.0/0'}]
-            }]
+            GroupId=sg_id, SecurityGroupRuleIds=remover
         )
-        
-        # Envia alerta
-        sns = boto3.client('sns')
-        sns.publish(
-            TopicArn='arn:aws:sns:us-east-1:123456789012:security-alerts',
-            Subject='Security Group Auto-Remediation',
-            Message=f'Regra permissiva removida do SG {sg_id}'
-        )
+
+    return {"sg": sg_id, "removidas": remover}
 ```
+
+Ligue a função apenas ao evento `AuthorizeSecurityGroupIngress`. Comece só registrando o que seria removido e ative a remoção depois de conferir, para não derrubar um acesso legítimo.
 
 ### 2. Integração com SIEM
 
@@ -1331,12 +1498,12 @@ Envie logs para ferramentas de análise:
 - AWS Security Hub
 - Sumo Logic
 
-### 3. Testes de penetração automatizados
+### 3. Auditoria contínua
 
 Use ferramentas como:
-- **Prowler**: Auditoria de segurança AWS
-- **ScoutSuite**: Avaliação de configuração
-- **CloudMapper**: Visualização de rede
+- **Prowler**: Auditoria de segurança da conta, que já mostrei [neste artigo](https://thiagoalexandria.com.br/descomplicando-a-seguranca-na-nuvem-com-prowler/)
+- **Network Access Analyzer**: Encontra caminhos de rede que não deveriam existir
+- **Reachability Analyzer**: Mostra se e por onde um recurso alcança outro
 
 ### 4. Compliance contínuo
 
@@ -1354,16 +1521,16 @@ Segurança de rede na AWS não é um produto que você compra, é uma arquitetur
 Com a implementação que vimos neste artigo, você tem:
 
 * **Defesa em profundidade**: Múltiplas camadas que se complementam
-* **Visibilidade total**: Logs e métricas de todo o tráfego
-* **Resposta automatizada**: Alertas e remediação em tempo real
-* **Compliance contínuo**: Validação constante das regras de segurança
+* **Visibilidade**: Logs e métricas do tráfego em cada camada
+* **Alertas**: Aviso quando algo sai do esperado
+* **Saída controlada**: Só os domínios permitidos alcançam a internet
 
 Os principais pontos para lembrar:
 
-1. **Security Groups** são sua primeira linha de defesa para controle granular
+1. **Security Groups** são a base do controle granular por recurso
 2. **NACLs** protegem subnets inteiras e permitem regras de negação
 3. **WAF** protege aplicações web contra ataques da camada 7
-4. **Network Firewall** oferece inspeção profunda e controle de domínios
+4. **Network Firewall** controla a saída por domínio, desde que as rotas passem por ele
 5. **Monitoramento** é tão importante quanto a implementação
 
 Comece com Security Groups e NACLs bem configurados. Adicione WAF se você tem aplicações web expostas. Considere Network Firewall quando precisar de controle granular de saída ou inspeção profunda de tráfego.
